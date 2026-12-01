@@ -1,82 +1,136 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { api } from "@/lib/api";
-import { supabase } from "@/lib/supabase";
-import type { Profile } from "@/lib/types";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  CalendarDays,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  ShieldCheck,
+  WashingMachine,
+  X,
+} from "lucide-react";
+import { useSession } from "@/components/providers";
+import { Button } from "@/components/ui";
 
-export default function AppNav() {
-  const router = useRouter();
-  const [profile, setProfile] = useState<Profile | null>(null);
-
-  useEffect(() => {
-    let active = true;
-
-    supabase.auth.getSession().then(async ({ data }) => {
-      if (!data.session) return;
-      try {
-        const me = await api<Profile>("/api/auth/me");
-        if (active) setProfile(me);
-      } catch {
-        // Navigation still works without the profile.
-      }
-    });
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  async function handleLogout() {
-    await supabase.auth.signOut();
-    setProfile(null);
-    router.replace("/login");
-  }
-
+export function Brand({ inverse = false }: { inverse?: boolean }) {
   return (
-    <nav className="flex flex-wrap items-center justify-between gap-4 border-b bg-white px-8 py-5 text-gray-900">
-      <Link href="/" className="text-xl font-bold text-blue-600">
-        Smart Laundromat
-      </Link>
-
-      <div className="flex flex-wrap items-center gap-5">
-        <Link href="/machines" className="hover:text-blue-600">
-          Machines
-        </Link>
-
-        {profile ? (
-          <>
-            <Link href="/reservations" className="hover:text-blue-600">
-              My Reservations
-            </Link>
-            {profile.role === "admin" && (
-              <Link href="/admin" className="hover:text-blue-600">
-                Admin
-              </Link>
-            )}
-            <Link href="/dashboard" className="hover:text-blue-600">
-              Dashboard
-            </Link>
-            <button
-              onClick={handleLogout}
-              className="text-red-600 hover:underline"
+    <Link
+      href="/"
+      className={`brand ${inverse ? "brand-inverse" : ""}`}
+      aria-label="Smart Laundromat home"
+    >
+      <span className="brand-mark">
+        <WashingMachine size={24} aria-hidden="true" />
+      </span>
+      <span>
+        Smart<span className="brand-light">Laundromat</span>
+        <small>A little less laundry day.</small>
+      </span>
+    </Link>
+  );
+}
+export default function AppNav() {
+  const { profile, signedIn, loading, signOut } = useSession();
+  const pathname = usePathname();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const links = [
+    { href: "/machines", label: "Find a machine", icon: WashingMachine },
+    ...(signedIn
+      ? [
+          {
+            href: "/reservations",
+            label: "My reservations",
+            icon: CalendarDays,
+          },
+          { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+        ]
+      : []),
+  ];
+  async function logout() {
+    setLeaving(true);
+    if (await signOut()) {
+      setOpen(false);
+      router.replace("/login");
+    }
+    setLeaving(false);
+  }
+  return (
+    <header className="site-header">
+      <div className="nav-inner">
+        <Brand />
+        <Button
+          variant="ghost"
+          className="mobile-toggle"
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          aria-controls="primary-navigation"
+          aria-label={open ? "Close navigation" : "Open navigation"}
+        >
+          {open ? <X /> : <Menu />}
+        </Button>
+        <nav
+          id="primary-navigation"
+          className={`nav-links ${open ? "is-open" : ""}`}
+          aria-label="Main navigation"
+        >
+          {links.map(({ href, label, icon: Icon }) => (
+            <Link
+              key={href}
+              href={href}
+              onClick={() => setOpen(false)}
+              className={`nav-link ${pathname.startsWith(href) ? "active" : ""}`}
+              aria-current={pathname.startsWith(href) ? "page" : undefined}
             >
-              Log Out
-            </button>
-          </>
-        ) : (
-          <>
-            <Link href="/login" className="hover:text-blue-600">
-              Login
+              <Icon size={17} aria-hidden="true" />
+              {label}
             </Link>
-            <Link href="/signup" className="hover:text-blue-600">
-              Sign Up
+          ))}
+          {profile?.role === "admin" && (
+            <Link
+              className="nav-link"
+              href="/admin"
+              onClick={() => setOpen(false)}
+            >
+              <ShieldCheck size={17} />
+              Admin
             </Link>
-          </>
-        )}
+          )}
+          <div className="nav-account">
+            {loading ? (
+              <span className="muted text-sm">Loading account…</span>
+            ) : signedIn ? (
+              <>
+                <span
+                  className="avatar"
+                  title={profile?.full_name || "Your account"}
+                >
+                  {(profile?.full_name || profile?.email || "U")
+                    .slice(0, 1)
+                    .toUpperCase()}
+                </span>
+                <Button variant="ghost" busy={leaving} onClick={logout}>
+                  <LogOut size={16} />
+                  Sign out
+                </Button>
+              </>
+            ) : (
+              <>
+                <Link className="nav-link" href="/login">
+                  Log in
+                </Link>
+                <Link className="btn btn-primary" href="/signup">
+                  Create account
+                </Link>
+              </>
+            )}
+          </div>
+        </nav>
       </div>
-    </nav>
+    </header>
   );
 }

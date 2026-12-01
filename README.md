@@ -138,11 +138,18 @@ The combined implementation includes Supabase signup/login/logout, a profile das
 machine browsing and availability, atomic reservation creation/cancellation, simulated
 payments, admin machine management, and a basic admin summary.
 
-Verification on December 1, 2026: 96 backend unit tests and isolated PostgreSQL rules
-and concurrency tests pass. Frontend lint and TypeScript pass; a Webpack production
-build passes. The default Turbopack build is blocked by worker port restrictions in
-the test environment. Live Supabase and browser workflows have not been verified.
-See [the integration report](docs/INTEGRATION_REPORT.md) for evidence and limitations.
+The frontend has been redesigned with a shared light-mode design system, responsive
+customer pages, an admin sidebar with API-backed charts/tables, and reservation/
+simulated-payment dialogs. Existing machine editing is exposed through the API's
+existing PATCH endpoint. See [the frontend redesign report](docs/FRONTEND_REDESIGN.md)
+for dependencies, changed files, verification and manual browser checks.
+
+Verification on December 1, 2026: 96 backend unit tests pass. The frontend passes
+ESLint, TypeScript and the standard Turbopack production build with required worker
+permissions. Read-only HTTP checks cover all eight application routes. Interactive
+browser and viewport checks remain unverified because browser access was unavailable.
+Earlier isolated PostgreSQL integration evidence and remaining database review work
+are recorded in [the integration report](docs/INTEGRATION_REPORT.md).
 
 Unfinished features include profile editing through the application, scheduled hold
 expiration, automatic reservation lifecycle transitions, machine simulation,

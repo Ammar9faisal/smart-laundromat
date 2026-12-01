@@ -2,134 +2,165 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import AppNav from "@/components/AppNav";
+import {
+  CalendarSearch,
+  Search,
+  SlidersHorizontal,
+  WashingMachine,
+} from "lucide-react";
+import AppShell from "@/components/app-shell";
+import MachineCard from "@/components/machine-card";
+import {
+  Button,
+  Card,
+  EmptyState,
+  LoadingState,
+  Notice,
+  PageHeader,
+} from "@/components/ui";
 import { api, errorText } from "@/lib/api";
 import {
   formatMoney,
   localDateTime,
   nextHourDefaults,
-  statusClass,
   titleCase,
 } from "@/lib/format";
 import type { Machine, MachineType } from "@/lib/types";
 import { useIsClient } from "@/lib/use-is-client";
-
 const DURATIONS = [30, 45, 60, 90, 120];
-
 export default function MachinesPage() {
   const [machines, setMachines] = useState<Machine[]>([]);
   const [type, setType] = useState<"" | MachineType>("");
   const [minCapacity, setMinCapacity] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-
+  const [version, setVersion] = useState(0);
+  const isClient = useIsClient();
   useEffect(() => {
     let ignore = false;
-
-    async function loadMachines() {
+    async function load() {
       const params = new URLSearchParams();
       if (type) params.set("type", type);
-      if (minCapacity) params.set("min_capacity", minCapacity);
-
+      if (minCapacity && Number(minCapacity) > 0)
+        params.set("min_capacity", minCapacity);
       setLoading(true);
+      setError("");
       try {
         const data = await api<Machine[]>(`/api/machines/?${params}`);
-        if (ignore) return;
-        setMachines(data);
-        setError("");
+        if (!ignore) setMachines(data);
       } catch (err) {
-        if (!ignore) setError(errorText(err, "Unable to load machines"));
+        if (!ignore) setError(errorText(err, "Unable to load machines."));
       } finally {
         if (!ignore) setLoading(false);
       }
     }
-
-    loadMachines();
-
+    load();
     return () => {
       ignore = true;
     };
-  }, [type, minCapacity]);
-
-  const isClient = useIsClient();
-
+  }, [type, minCapacity, version]);
   return (
-    <div className="min-h-screen bg-gray-50 text-gray-900">
-      <AppNav />
-
-      <main className="mx-auto max-w-5xl space-y-8 p-8">
-        <h1 className="text-3xl font-bold">Machines</h1>
-
-        {/* Filters */}
-        <section className="flex flex-wrap items-end gap-4 rounded-xl border bg-white p-6">
-          <label className="flex flex-col text-sm">
-            Type
-            <select
-              value={type}
-              onChange={(e) => setType(e.target.value as "" | MachineType)}
-              className="mt-1 rounded border p-2"
-            >
-              <option value="">All</option>
-              <option value="WASHER">Washers</option>
-              <option value="DRYER">Dryers</option>
-            </select>
-          </label>
-
-          <label className="flex flex-col text-sm">
-            Minimum capacity (kg)
-            <input
-              type="number"
-              min={1}
-              value={minCapacity}
-              onChange={(e) => setMinCapacity(e.target.value)}
-              className="mt-1 w-40 rounded border p-2"
-            />
-          </label>
-        </section>
-
-        {/* Find a free machine for a time slot */}
-        {isClient && <FindFreeMachine type={type} />}
-
-        {error && <p className="text-red-600">{error}</p>}
-
-        {/* All machines */}
-        <section>
-          {loading ? (
-            <p>Loading machines...</p>
-          ) : machines.length === 0 ? (
-            <p className="text-gray-600">No machines match these filters.</p>
-          ) : (
-            <div className="grid gap-4 md:grid-cols-3">
-              {machines.map((machine) => (
-                <Link
-                  key={machine.id}
-                  href={`/machines/${machine.id}`}
-                  className="rounded-xl border bg-white p-5 shadow-sm hover:border-blue-400"
-                >
-                  <div className="mb-2 flex items-center justify-between">
-                    <h3 className="text-lg font-semibold">
-                      {titleCase(machine.type)} #{machine.id}
-                    </h3>
-                    <span className={statusClass(machine.status)}>
-                      {titleCase(machine.status)}
-                    </span>
-                  </div>
-                  <p className="text-gray-600">
-                    {machine.capacity} kg · {formatMoney(machine.price)}{" "}
-                    per cycle
-                  </p>
-                </Link>
-              ))}
-            </div>
+    <AppShell>
+      <PageHeader
+        eyebrow="Find your fresh start"
+        title="A machine for every load."
+        description="Browse washers and dryers, check availability, and make laundry fit your schedule."
+      />
+      <Card className="filters-bar">
+        <div>
+          <span className="field mb-2">Machine type</span>
+          <div className="filter-tabs" role="group" aria-label="Machine type">
+            {[
+              ["", "All machines"],
+              ["WASHER", "Washers"],
+              ["DRYER", "Dryers"],
+            ].map(([value, label]) => (
+              <button
+                key={value}
+                className="filter-tab"
+                aria-pressed={type === value}
+                onClick={() => setType(value as "" | MachineType)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <label className="field" htmlFor="capacity-filter">
+          <span className="flex items-center gap-2">
+            <SlidersHorizontal size={15} />
+            Minimum capacity
+          </span>
+          <input
+            id="capacity-filter"
+            type="number"
+            min={1}
+            step={1}
+            placeholder="Any capacity (kg)"
+            value={minCapacity}
+            onChange={(e) => setMinCapacity(e.target.value)}
+          />
+        </label>
+        <p className="form-hint">
+          <WashingMachine size={17} />
+          Choose the capacity that suits your load. Prices are per reservation.
+        </p>
+      </Card>
+      {isClient && <FindFreeMachine type={type} />}
+      <section>
+        <div className="section-title-row">
+          <h2>Explore our machines</h2>
+          {!loading && !error && (
+            <span className="count-label">
+              {machines.length} {machines.length === 1 ? "machine" : "machines"}{" "}
+              found
+            </span>
           )}
-        </section>
-      </main>
-    </div>
+        </div>
+        {loading ? (
+          <LoadingState label="Finding your next machine…" />
+        ) : error ? (
+          <Notice
+            action={
+              <Button
+                variant="secondary"
+                onClick={() => setVersion((v) => v + 1)}
+              >
+                Try again
+              </Button>
+            }
+          >
+            {error}
+          </Notice>
+        ) : !machines.length ? (
+          <Card>
+            <EmptyState
+              title="No machines match just yet"
+              description="Try another type or a smaller minimum capacity."
+              action={
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setType("");
+                    setMinCapacity("");
+                  }}
+                >
+                  Clear filters
+                </Button>
+              }
+            />
+          </Card>
+        ) : (
+          <div className="machine-grid">
+            {machines.map((machine) => (
+              <MachineCard key={machine.id} machine={machine} />
+            ))}
+          </div>
+        )}
+      </section>
+    </AppShell>
   );
 }
-
-/** Rendered only in the browser, so the default date and time come from the
- * user's clock and time zone. */
 function FindFreeMachine({ type }: { type: "" | MachineType }) {
   const [date, setDate] = useState(() => nextHourDefaults().date);
   const [startTime, setStartTime] = useState(() => nextHourDefaults().time);
@@ -137,55 +168,61 @@ function FindFreeMachine({ type }: { type: "" | MachineType }) {
   const [available, setAvailable] = useState<Machine[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState("");
-
-  async function findAvailable(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  const [searched, setSearched] = useState("");
+  async function findAvailable(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     setSearching(true);
     setError("");
-
-    const start = localDateTime(date, startTime);
-    const end = new Date(start.getTime() + duration * 60_000);
-    const params = new URLSearchParams({
-      start_time: start.toISOString(),
-      end_time: end.toISOString(),
-    });
-    if (type) params.set("type", type);
-
+    setAvailable(null);
     try {
-      setAvailable(await api<Machine[]>(`/api/machines/available?${params}`));
+      const start = localDateTime(date, startTime);
+      if (!Number.isFinite(start.getTime()))
+        throw new Error("Choose a valid date and start time.");
+      const end = new Date(start.getTime() + duration * 60_000);
+      const params = new URLSearchParams({
+        start_time: start.toISOString(),
+        end_time: end.toISOString(),
+      });
+      if (type) params.set("type", type);
+      const result = await api<Machine[]>(`/api/machines/available?${params}`);
+      setAvailable(result);
+      setSearched(
+        new URLSearchParams({
+          date,
+          start: startTime,
+          duration: String(duration),
+        }).toString(),
+      );
     } catch (err) {
-      setError(errorText(err, "Unable to search availability"));
+      setError(errorText(err, "Unable to search availability."));
     } finally {
       setSearching(false);
     }
   }
-
-  function bookingLink(machineId: number) {
-    const params = new URLSearchParams({
-      date,
-      start: startTime,
-      duration: String(duration),
-    });
-    return `/machines/${machineId}?${params}`;
-  }
-
   return (
-    <section className="rounded-xl border bg-white p-6">
-      <h2 className="mb-4 text-xl font-semibold">Find a free machine</h2>
-
-      <form onSubmit={findAvailable} className="flex flex-wrap items-end gap-4">
-        <label className="flex flex-col text-sm">
+    <Card className="booking-search">
+      <div className="card-heading">
+        <div>
+          <h2 className="flex items-center gap-2">
+            <CalendarSearch size={21} />
+            Have a time in mind?
+          </h2>
+          <p className="muted">
+            Find machines free for your preferred time slot.
+          </p>
+        </div>
+      </div>
+      <form onSubmit={findAvailable}>
+        <label className="field">
           Date
           <input
             type="date"
             required
             value={date}
             onChange={(e) => setDate(e.target.value)}
-            className="mt-1 rounded border p-2"
           />
         </label>
-
-        <label className="flex flex-col text-sm">
+        <label className="field">
           Start time
           <input
             type="time"
@@ -193,16 +230,13 @@ function FindFreeMachine({ type }: { type: "" | MachineType }) {
             step={900}
             value={startTime}
             onChange={(e) => setStartTime(e.target.value)}
-            className="mt-1 rounded border p-2"
           />
         </label>
-
-        <label className="flex flex-col text-sm">
+        <label className="field">
           Duration
           <select
             value={duration}
             onChange={(e) => setDuration(Number(e.target.value))}
-            className="mt-1 rounded border p-2"
           >
             {DURATIONS.map((minutes) => (
               <option key={minutes} value={minutes}>
@@ -211,47 +245,50 @@ function FindFreeMachine({ type }: { type: "" | MachineType }) {
             ))}
           </select>
         </label>
-
-        <button
-          type="submit"
-          disabled={searching || !date || !startTime}
-          className="rounded bg-blue-600 px-5 py-2 text-white disabled:opacity-50"
-        >
-          {searching ? "Searching..." : "Search"}
-        </button>
+        <Button type="submit" busy={searching} disabled={!date || !startTime}>
+          <Search size={17} />
+          {searching ? "Searching…" : "Check availability"}
+        </Button>
       </form>
-
-      {error && <p className="mt-4 text-red-600">{error}</p>}
-
+      {error && (
+        <div className="mt-5">
+          <Notice>{error}</Notice>
+        </div>
+      )}
       {available && (
-        <div className="mt-4">
-          {available.length === 0 ? (
-            <p className="text-gray-600">
-              No machines are free for that time. Try another slot.
-            </p>
-          ) : (
-            <ul className="divide-y">
-              {available.map((machine) => (
-                <li
-                  key={machine.id}
-                  className="flex items-center justify-between py-2"
+        <div className="search-results" aria-live="polite">
+          <p className="count-label">
+            Results for your last search · change the fields and search again to
+            update.
+          </p>
+          {available.length ? (
+            available.map((machine) => (
+              <div className="result-row" key={machine.id}>
+                <div>
+                  <h3>
+                    {titleCase(machine.type)} #{machine.id}
+                  </h3>
+                  <p className="muted text-sm">
+                    {machine.capacity} kg · {formatMoney(machine.price)} per
+                    reservation
+                  </p>
+                </div>
+                <Link
+                  className="btn btn-primary"
+                  href={`/machines/${machine.id}?${searched}`}
                 >
-                  <span>
-                    {titleCase(machine.type)} #{machine.id} ·{" "}
-                    {machine.capacity} kg · {formatMoney(machine.price)}
-                  </span>
-                  <Link
-                    href={bookingLink(machine.id)}
-                    className="rounded bg-green-600 px-4 py-1 text-white"
-                  >
-                    Book
-                  </Link>
-                </li>
-              ))}
-            </ul>
+                  Choose machine
+                </Link>
+              </div>
+            ))
+          ) : (
+            <EmptyState
+              title="That time is fully booked"
+              description="Try another time or machine type to find your fit."
+            />
           )}
         </div>
       )}
-    </section>
+    </Card>
   );
 }

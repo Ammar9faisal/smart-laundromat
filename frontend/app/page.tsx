@@ -1,138 +1,123 @@
-
 import Link from "next/link";
-
+import {
+  CalendarCheck2,
+  CheckCircle2,
+  Clock3,
+  CreditCard,
+  ShieldCheck,
+  Sparkles,
+  WashingMachine,
+} from "lucide-react";
+import AppNav from "@/components/AppNav";
+import { MachineVisual } from "@/components/ui";
 export default function HomePage() {
   return (
-    <main className="min-h-screen bg-gray-50 text-gray-900">
-      {/* Navigation */}
-      <nav className="flex items-center justify-between border-b bg-white px-8 py-5">
-        <Link href="/" className="text-xl font-bold text-blue-600">
-          Smart Laundromat
-        </Link>
-
-        <div className="flex gap-5">
-          <Link href="/machines" className="hover:text-blue-600">
-            Machines
-          </Link>
-
-          <Link href="/login" className="hover:text-blue-600">
-            Login
-          </Link>
-
-          <Link href="/signup" className="hover:text-blue-600">
-            Sign Up
-          </Link>
-
-          <Link href="/dashboard" className="hover:text-blue-600">
-            Dashboard
-          </Link>
-        </div>
-      </nav>
-
-      {/* Hero Section */}
-      <section className="mx-auto max-w-4xl px-6 py-24 text-center">
-        <h1 className="mb-6 text-5xl font-bold">
-          Welcome to Smart Laundromat
-        </h1>
-
-        <p className="mb-8 text-lg text-gray-600">
-          Find available washers and dryers, reserve your
-          preferred time slot, and manage your laundry
-          appointments all in one place.
-        </p>
-
-        <div className="flex flex-wrap justify-center gap-4">
-          <Link
-            href="/signup"
-            className="rounded-lg bg-blue-600 px-6 py-3 font-semibold text-white hover:bg-blue-700"
+    <>
+      <AppNav />
+      <main id="main-content">
+        <section className="hero">
+          <div className="hero-copy">
+            <span className="hero-tag">
+              <Sparkles size={14} />
+              Your laundry, a little simpler
+            </span>
+            <h1>
+              Fresh clothes.
+              <br />
+              More <span>free time.</span>
+            </h1>
+            <p>
+              Skip the guesswork on laundry day. Find a washer or dryer, save
+              your spot, and get back to the things you love.
+            </p>
+            <div className="hero-actions">
+              <Link href="/machines" className="btn btn-primary">
+                <WashingMachine size={18} />
+                Find your machine
+              </Link>
+              <Link href="/signup" className="btn btn-secondary">
+                Create an account
+              </Link>
+            </div>
+            <div className="hero-note">
+              <CheckCircle2 size={17} />
+              Browse availability before you book.
+            </div>
+          </div>
+          <div
+            className="hero-art"
+            role="img"
+            aria-label="Illustration of a washer and dryer"
           >
-            Get Started
-          </Link>
-
-          <Link
-            href="/login"
-            className="rounded-lg border border-blue-600 px-6 py-3 font-semibold text-blue-600 hover:bg-blue-50"
-          >
-            Login
-          </Link>
-
-          <Link
-            href="/machines"
-            className="rounded-lg border border-blue-600 px-6 py-3 font-semibold text-blue-600 hover:bg-blue-50"
-          >
-            Browse Machines
-          </Link>
-        </div>
-      </section>
-
-      {/* Features */}
-      <section className="mx-auto grid max-w-5xl gap-6 px-6 pb-20 md:grid-cols-3">
-        <div className="rounded-xl border bg-white p-6 shadow-sm">
-          <h2 className="mb-3 text-xl font-semibold">
-            Browse Machines
-          </h2>
-          <p className="text-gray-600">
-            Check available washers and dryers before
-            visiting the laundromat.
+            <MachineVisual />
+            <MachineVisual type="DRYER" />
+            <div className="art-label">
+              <CalendarCheck2 size={23} />
+              <span>
+                Save your spot<small>Plan laundry around your day</small>
+              </span>
+            </div>
+            <div className="art-label art-bottom">
+              <Clock3 size={22} />
+              <span>
+                On your schedule<small>Choose a time that suits you</small>
+              </span>
+            </div>
+          </div>
+        </section>
+        <section className="landing-section">
+          <p className="eyebrow">Less waiting. More living.</p>
+          <h2>Laundry day, made easy.</h2>
+          <p className="muted">
+            Everything you need to plan your next wash, all in one place.
           </p>
-        </div>
-
-        <div className="rounded-xl border bg-white p-6 shadow-sm">
-          <h2 className="mb-3 text-xl font-semibold">
-            Book Reservations
-          </h2>
-          <p className="text-gray-600">
-            Reserve a machine for your preferred time slot
-            and pay with a simulated card.
-          </p>
-        </div>
-
-        <div className="rounded-xl border bg-white p-6 shadow-sm">
-          <h2 className="mb-3 text-xl font-semibold">
-            Manage Your Account
-          </h2>
-          <p className="text-gray-600">
-            View your profile and manage your laundry
-            reservations from one dashboard.
-          </p>
-        </div>
-      </section>
-
-      {/* Developer Links */}
-      <section className="border-t bg-white px-6 py-10 text-center">
-        <h2 className="mb-4 text-xl font-semibold">
-          Development & Testing
-        </h2>
-
-        <p className="mb-5 text-gray-600">
-          Quick links for team members testing the application.
-        </p>
-
-        <div className="flex flex-wrap justify-center gap-4">
-          <a
-            href="http://127.0.0.1:8000/docs"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="rounded-lg bg-gray-800 px-5 py-3 text-white hover:bg-gray-700"
-          >
-            FastAPI Docs
-          </a>
-
-          <a
-            href="http://127.0.0.1:8000/api/machines/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="rounded-lg bg-gray-800 px-5 py-3 text-white hover:bg-gray-700"
-          >
-            Test Machines API
-          </a>
-        </div>
-      </section>
-
-      {/* Footer */}
-      <footer className="border-t bg-gray-50 py-6 text-center text-sm text-gray-500">
-        EECS 4413 — Smart Laundromat Service Platform
+          <div className="feature-grid">
+            {[
+              {
+                icon: WashingMachine,
+                title: "Find the right fit",
+                text: "Browse washers and dryers by type and capacity. Check the booked times before choosing your machine.",
+              },
+              {
+                icon: CalendarCheck2,
+                title: "Make time for your day",
+                text: "Pick your date and time, reserve your machine, and keep all your reservations together.",
+              },
+              {
+                icon: CreditCard,
+                title: "A simple checkout",
+                text: "Confirm your reservation with a simulated payment. Choose a test payment outcome without entering card details.",
+              },
+            ].map(({ icon: Icon, title, text }) => (
+              <article className="card feature-card" key={title}>
+                <span className="feature-icon">
+                  <Icon size={24} aria-hidden="true" />
+                </span>
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+        <section className="landing-section">
+          <div className="landing-cta">
+            <div>
+              <p className="eyebrow" style={{ color: "#7dd3fc" }}>
+                <ShieldCheck size={15} />A smarter laundry routine
+              </p>
+              <h2>A fresh start for your laundry day.</h2>
+              <p>Your next wash is just a few clicks away.</p>
+            </div>
+            <Link href="/machines" className="btn btn-primary">
+              Explore machines
+            </Link>
+          </div>
+        </section>
+      </main>
+      <footer className="app-footer">
+        <span>Smart Laundromat</span>
+        <span>Make room for the rest of your day.</span>
       </footer>
-    </main>
+    </>
   );
 }
