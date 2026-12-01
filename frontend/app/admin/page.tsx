@@ -1,46 +1,94 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import AppNav from "@/components/AppNav";
-import { ApiError, api, errorText } from "@/lib/api";
 import {
-  formatDateTime,
-  formatMoney,
-  statusClass,
-  titleCase,
-} from "@/lib/format";
+  CalendarDays,
+  CreditCard,
+  DollarSign,
+  LayoutDashboard,
+  LogOut,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  WashingMachine,
+  Wrench,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Brand } from "@/components/AppNav";
+import AppShell from "@/components/app-shell";
+import { useSession } from "@/components/providers";
+import {
+  Button,
+  Card,
+  Dialog,
+  EmptyState,
+  LoadingState,
+  MachineVisual,
+  Notice,
+  PageHeader,
+  StatCard,
+  StatusBadge,
+} from "@/components/ui";
+import { ApiError, api, errorText } from "@/lib/api";
+import { formatDateTime, formatMoney, titleCase } from "@/lib/format";
 import type {
   AdminSummary,
   Machine,
   MachineStatus,
   MachineType,
   Payment,
-  Profile,
   Reservation,
 } from "@/lib/types";
-
+const AdminCharts = dynamic(() => import("@/components/admin-charts"), {
+  ssr: false,
+  loading: () => <LoadingState label="Preparing charts…" cards={2} />,
+});
 const STATUSES: MachineStatus[] = [
   "AVAILABLE",
   "RESERVED",
   "IN_USE",
   "OUT_OF_SERVICE",
 ];
-
+const SECTIONS = [
+  { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "machines", label: "Machines", icon: WashingMachine },
+  { id: "reservations", label: "Reservations", icon: CalendarDays },
+  { id: "payments", label: "Payments", icon: CreditCard },
+] as const;
+type Section = (typeof SECTIONS)[number]["id"];
 export default function AdminPage() {
   const router = useRouter();
-
-  const [allowed, setAllowed] = useState<boolean | null>(null);
+  const {
+    profile,
+    signedIn,
+    loading: accountLoading,
+    error: accountError,
+    refresh,
+    signOut,
+  } = useSession();
+  const [section, setSection] = useState<Section>("overview");
   const [summary, setSummary] = useState<AdminSummary | null>(null);
   const [machines, setMachines] = useState<Machine[]>([]);
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-
+  const [busy, setBusy] = useState(false);
+  const [query, setQuery] = useState("");
   const [newType, setNewType] = useState<MachineType>("WASHER");
   const [newCapacity, setNewCapacity] = useState("8");
   const [newPrice, setNewPrice] = useState("4.50");
-
+  const [deactivate, setDeactivate] = useState<Machine | null>(null);
+  const [editing, setEditing] = useState<Machine | null>(null);
+  const [editType, setEditType] = useState<MachineType>("WASHER");
+  const [editCapacity, setEditCapacity] = useState("");
+  const [editPrice, setEditPrice] = useState("");
+  const [actionError, setActionError] = useState("");
   const load = useCallback(async () => {
     try {
       const [s, m, r, p] = await Promise.all([
@@ -49,322 +97,732 @@ export default function AdminPage() {
         api<Reservation[]>("/api/reservations?limit=200"),
         api<Payment[]>("/api/payments?limit=200"),
       ]);
+      setError("");
       setSummary(s);
       setMachines(m);
       setReservations(r);
       setPayments(p);
     } catch (err) {
-      setError(errorText(err, "Unable to load admin data"));
+      if (err instanceof ApiError && err.status === 401)
+        router.replace("/login");
+      setError(errorText(err, "Unable to load administration data."));
+    } finally {
+      setLoading(false);
     }
-  }, []);
-
-  // The backend enforces the admin role on every admin endpoint; this check
-  // only decides what to show.
+  }, [router]);
   useEffect(() => {
-    api<Profile>("/api/auth/me")
-      .then((me) => {
-        setAllowed(me.role === "admin");
-        if (me.role === "admin") load();
-      })
-      .catch((err) => {
-        if (err instanceof ApiError && err.status === 401) {
-          router.replace("/login");
-          return;
-        }
-        setAllowed(false);
+    if (!accountLoading && !signedIn) router.replace("/login");
+  }, [accountLoading, signedIn, router]);
+  useEffect(() => {
+    let active = true;
+    if (profile?.role === "admin") {
+      Promise.resolve().then(() => {
+        if (active) return load();
       });
-  }, [load, router]);
-
-  async function run(action: () => Promise<unknown>) {
-    setError("");
+    }
+    return () => {
+      active = false;
+    };
+  }, [profile?.role, load]);
+  async function run(action: () => Promise<unknown>, success: string) {
+    if (busy) return false;
+    setBusy(true);
+    setActionError("");
+    let succeeded = false;
     try {
       await action();
+      toast.success(success);
+      succeeded = true;
     } catch (err) {
-      setError(errorText(err, "Action failed"));
+      const text = errorText(err, "Action failed. Please try again.");
+      setActionError(text);
+      toast.error(text);
+    } finally {
+      await load();
+      setBusy(false);
     }
-    load();
+    return succeeded;
   }
-
   function changeStatus(machine: Machine, status: MachineStatus) {
-    // Show the new status straight away; the reload after the request puts
-    // back the real value if the change fails.
-    setMachines((current) =>
-      current.map((m) => (m.id === machine.id ? { ...m, status } : m))
-    );
-    run(() =>
-      api(`/api/machines/${machine.id}/status`, {
-        method: "PATCH",
-        body: { status },
-      })
+    run(
+      () =>
+        api(`/api/machines/${machine.id}/status`, {
+          method: "PATCH",
+          body: { status },
+        }),
+      "Machine status updated.",
     );
   }
-
   function toggleActive(machine: Machine) {
-    run(() =>
-      machine.active
-        ? api(`/api/machines/${machine.id}`, { method: "DELETE" })
-        : api(`/api/machines/${machine.id}`, {
+    setActionError("");
+    if (machine.active) setDeactivate(machine);
+    else
+      run(
+        () =>
+          api(`/api/machines/${machine.id}`, {
             method: "PATCH",
             body: { active: true },
-          })
+          }),
+        "Machine reactivated.",
+      );
+  }
+  async function confirmDeactivate() {
+    if (!deactivate) return;
+    if (
+      await run(
+        () => api(`/api/machines/${deactivate.id}`, { method: "DELETE" }),
+        "Machine deactivated.",
+      )
+    )
+      setDeactivate(null);
+  }
+  function addMachine(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    run(
+      () =>
+        api("/api/machines/", {
+          method: "POST",
+          body: {
+            type: newType,
+            capacity: Number(newCapacity),
+            price: newPrice,
+          },
+        }),
+      "Machine added.",
     );
   }
-
-  function addMachine(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    run(() =>
-      api("/api/machines/", {
-        method: "POST",
-        body: {
-          type: newType,
-          capacity: Number(newCapacity),
-          price: newPrice,
-        },
-      })
-    );
+  function edit(machine: Machine) {
+    setActionError("");
+    setEditing(machine);
+    setEditType(machine.type);
+    setEditCapacity(String(machine.capacity));
+    setEditPrice(String(machine.price));
   }
-
-  if (allowed === null) {
-    return <main className="p-8">Loading...</main>;
+  async function saveMachine(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editing) return;
+    if (
+      await run(
+        () =>
+          api(`/api/machines/${editing.id}`, {
+            method: "PATCH",
+            body: {
+              type: editType,
+              capacity: Number(editCapacity),
+              price: editPrice,
+            },
+          }),
+        "Machine updated.",
+      )
+    )
+      setEditing(null);
   }
-
-  if (!allowed) {
+  async function logout() {
+    if (await signOut()) router.replace("/login");
+  }
+  if (accountLoading)
     return (
-      <div className="min-h-screen bg-gray-50 text-gray-900">
-        <AppNav />
-        <main className="p-8 text-red-600">
-          Administrator access required.
+      <AppShell>
+        <LoadingState label="Checking administrator access…" />
+      </AppShell>
+    );
+  if (accountError)
+    return (
+      <AppShell>
+        <Notice
+          action={
+            <Button variant="secondary" onClick={refresh}>
+              Retry
+            </Button>
+          }
+        >
+          {accountError}
+        </Notice>
+      </AppShell>
+    );
+  if (profile?.role !== "admin")
+    return (
+      <AppShell>
+        <PageHeader
+          title="Administrator access required"
+          description="This workspace is available to administrator accounts."
+        />
+        <Link href="/dashboard" className="btn btn-primary">
+          Go to your dashboard
+        </Link>
+      </AppShell>
+    );
+  const match = (value: string) =>
+    value.toLowerCase().includes(query.toLowerCase());
+  const shownMachines = machines.filter((m) =>
+    match(`${m.id} ${m.type} ${m.status} ${m.active ? "active" : "inactive"}`),
+  );
+  const shownReservations = reservations.filter((r) =>
+    match(`${r.id} ${r.machine_id} ${r.user_id} ${r.status}`),
+  );
+  const shownPayments = payments.filter((p) =>
+    match(`${p.id} ${p.reservation_id} ${p.status} ${p.provider_ref || ""}`),
+  );
+  function navigate(value: Section) {
+    setSection(value);
+    setQuery("");
+    setActionError("");
+  }
+  return (
+    <div className="admin-layout">
+      <aside className="admin-sidebar">
+        <Brand inverse />
+        <p className="sidebar-label">Administration</p>
+        <nav className="sidebar-nav" aria-label="Administration sections">
+          {SECTIONS.map(({ id, label, icon: Icon }) => (
+            <button
+              className={`sidebar-link ${section === id ? "active" : ""}`}
+              key={id}
+              aria-current={section === id ? "page" : undefined}
+              onClick={() => navigate(id)}
+            >
+              <Icon size={19} />
+              {label}
+            </button>
+          ))}
+        </nav>
+        <div className="sidebar-footer">
+          <Link href="/dashboard" className="sidebar-link">
+            <WashingMachine size={18} />
+            Customer workspace
+          </Link>
+          <div className="sidebar-account">
+            <span className="avatar">
+              {(profile.full_name || profile.email).slice(0, 1).toUpperCase()}
+            </span>
+            <div>
+              <strong>{profile.full_name || profile.email}</strong>
+              <small>Administrator</small>
+            </div>
+          </div>
+          <button className="sidebar-link w-full" onClick={logout}>
+            <LogOut size={18} />
+            Sign out
+          </button>
+        </div>
+      </aside>
+      <div className="admin-main">
+        <header className="admin-topbar">
+          <span>
+            Workspace / <strong>{titleCase(section)}</strong>
+          </span>
+          <div className="flex items-center gap-3">
+            <span className="hidden sm:inline-flex items-center gap-2">
+              <ShieldCheck size={15} />
+              Administrator
+            </span>
+            <Link className="text-link" href="/dashboard">
+              Customer view
+            </Link>
+          </div>
+        </header>
+        <main id="main-content" className="admin-workspace">
+          <PageHeader
+            eyebrow="Laundromat operations"
+            title={
+              section === "overview"
+                ? "A clearer view of your day."
+                : `${titleCase(section)} management`
+            }
+            description={
+              section === "overview"
+                ? "Your machines, reservations, and simulated payments in one workspace."
+                : section === "machines"
+                  ? "Keep your fleet up to date and ready for the next load."
+                  : section === "reservations"
+                    ? "Inspect reservation times, machine assignments, and booking statuses."
+                    : "Review recorded payment outcomes and simulated transactions."
+            }
+            action={
+              <div className="admin-heading-tools">
+                <Button
+                  variant="secondary"
+                  busy={loading}
+                  disabled={busy || loading}
+                  onClick={() => {
+                    setLoading(true);
+                    load();
+                  }}
+                >
+                  <RefreshCw size={16} />
+                  Refresh
+                </Button>
+                {section === "overview" && (
+                  <Button onClick={() => navigate("machines")}>
+                    <Plus size={17} />
+                    Manage machines
+                  </Button>
+                )}
+              </div>
+            }
+          />
+          {error && <Notice>{error}</Notice>}
+          {actionError && !editing && !deactivate && (
+            <Notice>{actionError}</Notice>
+          )}
+          {loading && !summary ? (
+            <LoadingState
+              label="Loading your operations workspace…"
+              cards={4}
+            />
+          ) : error && !summary ? (
+            <Card>
+              <EmptyState
+                title="We couldn’t load this workspace"
+                description="Refresh to try again. No records are shown until the service responds."
+                action={
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setLoading(true);
+                      load();
+                    }}
+                  >
+                    Try again
+                  </Button>
+                }
+              />
+            </Card>
+          ) : (
+            <>
+              {section === "overview" && summary && (
+                <>
+                  <div className="stat-grid">
+                    <StatCard
+                      label="Active machines"
+                      value={summary.machines.active}
+                      detail={`${summary.machines.total} machines in your fleet`}
+                      icon={<WashingMachine />}
+                    />
+                    <StatCard
+                      label="Confirmed bookings"
+                      value={summary.reservations_by_status.CONFIRMED ?? 0}
+                      detail="Current confirmed reservation status"
+                      icon={<CalendarDays />}
+                    />
+                    <StatCard
+                      label="Payment revenue"
+                      value={formatMoney(summary.payments.revenue)}
+                      detail="Succeeded payments; refunds excluded"
+                      icon={<DollarSign />}
+                    />
+                    <StatCard
+                      label="Out of service"
+                      value={summary.machines.out_of_service}
+                      detail="Machines marked out of service"
+                      icon={<Wrench />}
+                    />
+                  </div>
+                  <AdminCharts summary={summary} />
+                  <Notice tone="info">
+                    These are totals returned by the service, not daily trends.
+                    Reservation and payment lists show up to 200 records;
+                    summary totals may differ.
+                  </Notice>
+                </>
+              )}
+              {section !== "overview" && (
+                <Card className="card-pad">
+                  <div className="card-heading">
+                    <div>
+                      <h2>{titleCase(section)}</h2>
+                      <p className="muted">
+                        {section === "machines"
+                          ? "Active and inactive machines in your fleet."
+                          : "Search within the records loaded from the service."}
+                      </p>
+                    </div>
+                    <label
+                      className="input-icon"
+                      style={{ maxWidth: 310, width: "100%" }}
+                    >
+                      <span className="sr-only">Search {section}</span>
+                      <Search size={17} aria-hidden="true" />
+                      <input
+                        type="search"
+                        placeholder={`Search ${section}…`}
+                        value={query}
+                        onChange={(e) => setQuery(e.target.value)}
+                      />
+                    </label>
+                  </div>
+                  {section === "machines" && (
+                    <>
+                      <form
+                        className="admin-machine-form"
+                        onSubmit={addMachine}
+                        aria-busy={busy}
+                      >
+                        <label className="field">
+                          Machine type
+                          <select
+                            value={newType}
+                            onChange={(e) =>
+                              setNewType(e.target.value as MachineType)
+                            }
+                            disabled={busy || loading}
+                          >
+                            <option value="WASHER">Washer</option>
+                            <option value="DRYER">Dryer</option>
+                          </select>
+                        </label>
+                        <label className="field">
+                          Capacity (kg)
+                          <input
+                            type="number"
+                            min={1}
+                            max={100}
+                            step={1}
+                            required
+                            value={newCapacity}
+                            onChange={(e) => setNewCapacity(e.target.value)}
+                            disabled={busy || loading}
+                          />
+                        </label>
+                        <label className="field">
+                          Price (CAD)
+                          <input
+                            type="number"
+                            min={0}
+                            max={1000}
+                            step="0.01"
+                            required
+                            value={newPrice}
+                            onChange={(e) => setNewPrice(e.target.value)}
+                            disabled={busy || loading}
+                          />
+                        </label>
+                        <Button type="submit" busy={busy}>
+                          <Plus size={17} />
+                          Add machine
+                        </Button>
+                      </form>
+                      {!shownMachines.length ? (
+                        <EmptyState
+                          title="No machines found"
+                          description="Add your first machine or adjust your search."
+                        />
+                      ) : (
+                        <div
+                          className="table-wrap"
+                          tabIndex={0}
+                          role="region"
+                          aria-label="Machines table"
+                        >
+                          <table>
+                            <caption className="sr-only">
+                              Machine fleet and administration controls
+                            </caption>
+                            <thead>
+                              <tr>
+                                <th scope="col">Machine</th>
+                                <th scope="col">Capacity</th>
+                                <th scope="col">Price</th>
+                                <th scope="col">Status</th>
+                                <th scope="col">Visibility</th>
+                                <th scope="col">Actions</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {shownMachines.map((m) => (
+                                <tr key={m.id}>
+                                  <td>
+                                    <div className="table-machine">
+                                      <MachineVisual compact type={m.type} />
+                                      <div>
+                                        <strong>
+                                          {titleCase(m.type)} #{m.id}
+                                        </strong>
+                                        <small>
+                                          {m.active
+                                            ? "In customer catalogue"
+                                            : "Hidden from catalogue"}
+                                        </small>
+                                      </div>
+                                    </div>
+                                  </td>
+                                  <td>{m.capacity} kg</td>
+                                  <td>{formatMoney(m.price)}</td>
+                                  <td>
+                                    <select
+                                      aria-label={`Status of machine ${m.id}`}
+                                      value={m.status}
+                                      onChange={(e) =>
+                                        changeStatus(
+                                          m,
+                                          e.target.value as MachineStatus,
+                                        )
+                                      }
+                                      disabled={busy || loading}
+                                    >
+                                      {STATUSES.map((status) => (
+                                        <option key={status} value={status}>
+                                          {titleCase(status)}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </td>
+                                  <td>
+                                    <span
+                                      className={`status-badge ${m.active ? "status-green" : "status-neutral"}`}
+                                    >
+                                      {m.active ? "Active" : "Inactive"}
+                                    </span>
+                                  </td>
+                                  <td>
+                                    <div className="flex items-center gap-1">
+                                      <Button
+                                        variant="ghost"
+                                        disabled={busy || loading}
+                                        onClick={() => edit(m)}
+                                        aria-label={`Edit machine ${m.id}`}
+                                      >
+                                        <Pencil size={16} />
+                                      </Button>
+                                      <Button
+                                        variant={
+                                          m.active ? "danger" : "secondary"
+                                        }
+                                        disabled={busy || loading}
+                                        onClick={() => toggleActive(m)}
+                                      >
+                                        {m.active ? "Deactivate" : "Reactivate"}
+                                      </Button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </>
+                  )}
+                  {section === "reservations" &&
+                    (!shownReservations.length ? (
+                      <EmptyState
+                        title="No reservations found"
+                        description="Bookings will appear here, or try a different search."
+                      />
+                    ) : (
+                      <>
+                        <div
+                          className="table-wrap"
+                          role="region"
+                          tabIndex={0}
+                          aria-label="Reservations table"
+                        >
+                          <table>
+                            <caption className="sr-only">
+                              Loaded reservations
+                            </caption>
+                            <thead>
+                              <tr>
+                                <th scope="col">Reservation</th>
+                                <th scope="col">Machine</th>
+                                <th scope="col">Time slot</th>
+                                <th scope="col">Customer ID</th>
+                                <th scope="col">Total</th>
+                                <th scope="col">Status</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {shownReservations.map((r) => (
+                                <tr key={r.id}>
+                                  <td className="font-medium">#{r.id}</td>
+                                  <td>#{r.machine_id}</td>
+                                  <td>
+                                    {formatDateTime(r.start_time)}
+                                    <br />
+                                    <span className="muted">
+                                      to {formatDateTime(r.end_time)}
+                                    </span>
+                                  </td>
+                                  <td>
+                                    <span
+                                      className="font-mono"
+                                      title={r.user_id}
+                                    >
+                                      {r.user_id.slice(0, 8)}…
+                                    </span>
+                                  </td>
+                                  <td>{formatMoney(r.price)}</td>
+                                  <td>
+                                    <StatusBadge status={r.status} />
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                        <p className="table-note">
+                          Showing {shownReservations.length} of{" "}
+                          {reservations.length} loaded records. The service
+                          request is limited to 200.
+                        </p>
+                      </>
+                    ))}
+                  {section === "payments" &&
+                    (!shownPayments.length ? (
+                      <EmptyState
+                        title="No payments found"
+                        description="Simulated payment attempts will appear here, or adjust your search."
+                      />
+                    ) : (
+                      <>
+                        <div
+                          className="table-wrap"
+                          role="region"
+                          tabIndex={0}
+                          aria-label="Payments table"
+                        >
+                          <table>
+                            <caption className="sr-only">
+                              Loaded simulated payment records
+                            </caption>
+                            <thead>
+                              <tr>
+                                <th scope="col">Payment</th>
+                                <th scope="col">Reservation</th>
+                                <th scope="col">Amount</th>
+                                <th scope="col">Status</th>
+                                <th scope="col">Reference</th>
+                                <th scope="col">Recorded</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {shownPayments.map((p) => (
+                                <tr key={p.id}>
+                                  <td className="font-medium">#{p.id}</td>
+                                  <td>#{p.reservation_id}</td>
+                                  <td>{formatMoney(p.amount, p.currency)}</td>
+                                  <td>
+                                    <StatusBadge status={p.status} />
+                                    {p.failure_reason && (
+                                      <p
+                                        className="muted mt-2"
+                                        style={{
+                                          whiteSpace: "normal",
+                                          maxWidth: 230,
+                                        }}
+                                      >
+                                        {p.failure_reason}
+                                      </p>
+                                    )}
+                                  </td>
+                                  <td className="font-mono">
+                                    {p.provider_ref || "—"}
+                                  </td>
+                                  <td>{formatDateTime(p.created_at)}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                        <p className="table-note">
+                          Showing {shownPayments.length} of {payments.length}{" "}
+                          loaded records. All payments are simulated.
+                        </p>
+                      </>
+                    ))}
+                </Card>
+              )}
+            </>
+          )}
         </main>
       </div>
-    );
-  }
-
-  return (
-    <div className="min-h-screen bg-gray-50 text-gray-900">
-      <AppNav />
-
-      <main className="mx-auto max-w-6xl space-y-8 p-8">
-        <h1 className="text-3xl font-bold">Administration</h1>
-
-        {error && <p className="rounded bg-red-50 p-3 text-red-700">{error}</p>}
-
-        {/* Summary (FR-35) */}
-        {summary && (
-          <section className="grid gap-4 md:grid-cols-4">
-            <Stat
-              label="Machines"
-              value={`${summary.machines.active} active / ${summary.machines.total}`}
-            />
-            <Stat
-              label="Out of service"
-              value={String(summary.machines.out_of_service)}
-            />
-            <Stat
-              label="Confirmed reservations"
-              value={String(summary.reservations_by_status.CONFIRMED ?? 0)}
-            />
-            <Stat
-              label="Revenue"
-              value={`${formatMoney(summary.payments.revenue)} (${summary.payments.succeeded} payments)`}
-            />
-          </section>
+      <Dialog
+        open={deactivate !== null}
+        title="Deactivate this machine?"
+        description={`Machine #${deactivate?.id ?? ""} will be hidden from customers. Its reservation history is retained. You can reactivate it later.`}
+        onClose={() => setDeactivate(null)}
+        busy={busy}
+      >
+        {actionError && (
+          <div className="mt-5">
+            <Notice>{actionError}</Notice>
+          </div>
         )}
-
-        {/* Machines (FR-10, FR-33) */}
-        <section className="rounded-xl border bg-white p-6">
-          <h2 className="mb-4 text-xl font-semibold">Machines</h2>
-
-          <form
-            onSubmit={addMachine}
-            className="mb-6 flex flex-wrap items-end gap-3"
+        <div className="dialog-actions">
+          <Button
+            variant="secondary"
+            onClick={() => setDeactivate(null)}
+            disabled={busy || loading}
           >
-            <label className="flex flex-col text-sm">
-              Type
-              <select
-                value={newType}
-                onChange={(e) => setNewType(e.target.value as MachineType)}
-                className="mt-1 rounded border p-2"
-              >
-                <option value="WASHER">Washer</option>
-                <option value="DRYER">Dryer</option>
-              </select>
-            </label>
-            <label className="flex flex-col text-sm">
+            Keep active
+          </Button>
+          <Button variant="danger" onClick={confirmDeactivate} busy={busy}>
+            Deactivate machine
+          </Button>
+        </div>
+      </Dialog>
+      <Dialog
+        open={editing !== null}
+        title={`Edit machine #${editing?.id ?? ""}`}
+        description="Update the machine’s catalogue information. Existing reservation prices are managed by the service."
+        onClose={() => setEditing(null)}
+        busy={busy}
+      >
+        <form className="form-stack mt-6" onSubmit={saveMachine}>
+          <label className="field">
+            Machine type
+            <select
+              value={editType}
+              onChange={(e) => setEditType(e.target.value as MachineType)}
+              disabled={busy || loading}
+            >
+              <option value="WASHER">Washer</option>
+              <option value="DRYER">Dryer</option>
+            </select>
+          </label>
+          <div className="form-grid">
+            <label className="field">
               Capacity (kg)
               <input
                 type="number"
                 min={1}
                 max={100}
+                step={1}
+                value={editCapacity}
+                onChange={(e) => setEditCapacity(e.target.value)}
                 required
-                value={newCapacity}
-                onChange={(e) => setNewCapacity(e.target.value)}
-                className="mt-1 w-28 rounded border p-2"
+                disabled={busy || loading}
               />
             </label>
-            <label className="flex flex-col text-sm">
+            <label className="field">
               Price (CAD)
               <input
                 type="number"
                 min={0}
+                max={1000}
                 step="0.01"
+                value={editPrice}
+                onChange={(e) => setEditPrice(e.target.value)}
                 required
-                value={newPrice}
-                onChange={(e) => setNewPrice(e.target.value)}
-                className="mt-1 w-28 rounded border p-2"
+                disabled={busy || loading}
               />
             </label>
-            <button
-              type="submit"
-              className="rounded bg-blue-600 px-4 py-2 text-white"
+          </div>
+          {actionError && <Notice>{actionError}</Notice>}
+          <div className="dialog-actions">
+            <Button
+              variant="secondary"
+              onClick={() => setEditing(null)}
+              disabled={busy || loading}
             >
-              Add machine
-            </button>
-          </form>
-
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b text-gray-600">
-                <th className="py-2">Machine</th>
-                <th>Capacity</th>
-                <th>Price</th>
-                <th>Status</th>
-                <th>Active</th>
-              </tr>
-            </thead>
-            <tbody>
-              {machines.map((machine) => (
-                <tr key={machine.id} className="border-b">
-                  <td className="py-2">
-                    {titleCase(machine.type)} #{machine.id}
-                  </td>
-                  <td>{machine.capacity} kg</td>
-                  <td>{formatMoney(machine.price)}</td>
-                  <td>
-                    <select
-                      value={machine.status}
-                      onChange={(e) =>
-                        changeStatus(machine, e.target.value as MachineStatus)
-                      }
-                      className="rounded border p-1"
-                    >
-                      {STATUSES.map((status) => (
-                        <option key={status} value={status}>
-                          {titleCase(status)}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td>
-                    <button
-                      onClick={() => toggleActive(machine)}
-                      className={
-                        machine.active
-                          ? "text-red-600 hover:underline"
-                          : "text-green-700 hover:underline"
-                      }
-                    >
-                      {machine.active ? "Deactivate" : "Reactivate"}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-
-        {/* Reservations (FR-34) */}
-        <section className="rounded-xl border bg-white p-6">
-          <h2 className="mb-4 text-xl font-semibold">Reservations</h2>
-          {reservations.length === 0 ? (
-            <p className="text-gray-600">No reservations yet.</p>
-          ) : (
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b text-gray-600">
-                  <th className="py-2">#</th>
-                  <th>Machine</th>
-                  <th>Time</th>
-                  <th>Customer</th>
-                  <th>Price</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {reservations.map((r) => (
-                  <tr key={r.id} className="border-b">
-                    <td className="py-2">{r.id}</td>
-                    <td>#{r.machine_id}</td>
-                    <td>
-                      {formatDateTime(r.start_time)} –{" "}
-                      {formatDateTime(r.end_time)}
-                    </td>
-                    <td className="font-mono text-xs">
-                      {r.user_id.slice(0, 8)}
-                    </td>
-                    <td>{formatMoney(r.price)}</td>
-                    <td>
-                      <span className={statusClass(r.status)}>
-                        {titleCase(r.status)}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </section>
-
-        {/* Payments (UC8: inspect basic payment information) */}
-        <section className="rounded-xl border bg-white p-6">
-          <h2 className="mb-4 text-xl font-semibold">Payments</h2>
-          {payments.length === 0 ? (
-            <p className="text-gray-600">No payments yet.</p>
-          ) : (
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b text-gray-600">
-                  <th className="py-2">#</th>
-                  <th>Reservation</th>
-                  <th>Amount</th>
-                  <th>Status</th>
-                  <th>Reference</th>
-                  <th>Date</th>
-                </tr>
-              </thead>
-              <tbody>
-                {payments.map((p) => (
-                  <tr key={p.id} className="border-b">
-                    <td className="py-2">{p.id}</td>
-                    <td>#{p.reservation_id}</td>
-                    <td>{formatMoney(p.amount, p.currency)}</td>
-                    <td>
-                      <span className={statusClass(p.status)}>
-                        {titleCase(p.status)}
-                      </span>
-                      {p.failure_reason && (
-                        <span className="ml-2 text-gray-500">
-                          {p.failure_reason}
-                        </span>
-                      )}
-                    </td>
-                    <td className="font-mono text-xs">{p.provider_ref}</td>
-                    <td>{formatDateTime(p.created_at)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </section>
-      </main>
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-xl border bg-white p-5">
-      <p className="text-sm text-gray-600">{label}</p>
-      <p className="mt-1 text-lg font-semibold">{value}</p>
+              Discard changes
+            </Button>
+            <Button type="submit" busy={busy}>
+              Save changes
+            </Button>
+          </div>
+        </form>
+      </Dialog>
     </div>
   );
 }

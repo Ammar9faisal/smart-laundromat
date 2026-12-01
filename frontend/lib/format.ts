@@ -32,33 +32,30 @@ export function titleCase(value: string): string {
 }
 
 const STATUS_COLOURS: Record<string, string> = {
-  AVAILABLE: "bg-green-100 text-green-800",
-  CONFIRMED: "bg-green-100 text-green-800",
-  SUCCEEDED: "bg-green-100 text-green-800",
-  COMPLETED: "bg-gray-100 text-gray-700",
-  RESERVED: "bg-yellow-100 text-yellow-800",
-  PENDING_PAYMENT: "bg-yellow-100 text-yellow-800",
-  PENDING: "bg-yellow-100 text-yellow-800",
-  IN_USE: "bg-blue-100 text-blue-800",
-  IN_PROGRESS: "bg-blue-100 text-blue-800",
-  REFUNDED: "bg-blue-100 text-blue-800",
-  OUT_OF_SERVICE: "bg-red-100 text-red-800",
-  FAILED: "bg-red-100 text-red-800",
-  CANCELLED: "bg-gray-100 text-gray-700",
-  EXPIRED: "bg-gray-100 text-gray-700",
+  AVAILABLE: "status-green",
+  CONFIRMED: "status-green",
+  SUCCEEDED: "status-green",
+  COMPLETED: "status-neutral",
+  RESERVED: "status-amber",
+  PENDING_PAYMENT: "status-amber",
+  PENDING: "status-amber",
+  IN_USE: "status-blue",
+  IN_PROGRESS: "status-blue",
+  REFUNDED: "status-violet",
+  OUT_OF_SERVICE: "status-red",
+  FAILED: "status-red",
+  CANCELLED: "status-neutral",
+  EXPIRED: "status-neutral",
 };
-
 export function statusClass(status: string): string {
-  return `inline-block rounded px-2 py-0.5 text-xs font-semibold ${
-    STATUS_COLOURS[status] ?? "bg-gray-100 text-gray-700"
-  }`;
+  return `status-badge ${STATUS_COLOURS[status] ?? "status-neutral"}`;
 }
 
 /** Value for an <input type="date"> in the browser's time zone. */
 export function toDateInputValue(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
-    date.getDate()
+    date.getDate(),
   )}`;
 }
 
