@@ -2,16 +2,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 
-type Profile = {
-  id: string;
-  email: string;
-  full_name: string | null;
-  role: "customer" | "admin";
-  created_at: string;
-};
+import { ApiError, api, getAccessToken } from "@/lib/api";
+import type { Profile } from "@/lib/types";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -25,45 +21,21 @@ export default function DashboardPage() {
 
     async function loadProfile() {
       try {
-        const { data, error: authError } =
-          await supabase.auth.getUser();
-
-        if (authError || !data.user) {
-          router.replace("/login");
-          return;
-        }
-
-        const { data: sessionData } =
-          await supabase.auth.getSession();
-
-        const token = sessionData.session?.access_token;
-
+        const token = await getAccessToken();
         if (!token) {
           router.replace("/login");
           return;
         }
-
-        const response = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/api/auth/me`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          }
-        );
-
-        if (!response.ok) {
-          throw new Error(
-            `Failed to load profile (${response.status})`
-          );
-        }
-
-        const result: Profile = await response.json();
+        const result = await api<Profile>("/api/auth/me");
 
         if (active) {
           setProfile(result);
         }
       } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          router.replace("/login");
+          return;
+        }
         if (active) {
           setError(
             err instanceof Error
@@ -122,6 +94,31 @@ export default function DashboardPage() {
           <p className="font-semibold text-blue-600">
             Administrator Account
           </p>
+        )}
+      </div>
+
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Link
+          href="/machines"
+          className="rounded bg-blue-600 px-5 py-3 text-white"
+        >
+          Browse Machines
+        </Link>
+
+        <Link
+          href="/reservations"
+          className="rounded border border-blue-600 px-5 py-3 text-blue-600"
+        >
+          My Reservations
+        </Link>
+
+        {profile.role === "admin" && (
+          <Link
+            href="/admin"
+            className="rounded border border-gray-800 px-5 py-3 text-gray-800"
+          >
+            Admin
+          </Link>
         )}
       </div>
 

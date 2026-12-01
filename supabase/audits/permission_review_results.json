@@ -1,0 +1,82 @@
+[
+  {
+    "permission_review": {
+      "public_schema_usage": [
+        {
+          "role": "anon",
+          "can_use": true
+        },
+        {
+          "role": "authenticated",
+          "can_use": true
+        },
+        {
+          "role": "service_role",
+          "can_use": true
+        }
+      ],
+      "profile_column_permissions": [
+        {
+          "role": "anon",
+          "column": "created_at",
+          "can_insert": false,
+          "can_update": false
+        },
+        {
+          "role": "anon",
+          "column": "full_name",
+          "can_insert": false,
+          "can_update": false
+        },
+        {
+          "role": "anon",
+          "column": "id",
+          "can_insert": false,
+          "can_update": false
+        },
+        {
+          "role": "anon",
+          "column": "role",
+          "can_insert": false,
+          "can_update": false
+        },
+        {
+          "role": "authenticated",
+          "column": "created_at",
+          "can_insert": false,
+          "can_update": false
+        },
+        {
+          "role": "authenticated",
+          "column": "full_name",
+          "can_insert": false,
+          "can_update": true
+        },
+        {
+          "role": "authenticated",
+          "column": "id",
+          "can_insert": false,
+          "can_update": false
+        },
+        {
+          "role": "authenticated",
+          "column": "role",
+          "can_insert": false,
+          "can_update": false
+        }
+      ],
+      "machine_sequence_permissions": [
+        {
+          "role": "anon",
+          "can_use": true,
+          "sequence": "public.machines_id_seq"
+        },
+        {
+          "role": "authenticated",
+          "can_use": true,
+          "sequence": "public.machines_id_seq"
+        }
+      ]
+    }
+  }
+]
