@@ -8,6 +8,7 @@ from app.routers import auth
 from app.routers import reservations
 from app.routers import payments
 from app.routers import admin
+from app.routers import notifications
 
 # Application events (reservations, payments) are logged at INFO. Tokens, card
 # details and other personal data are never written to the log.
@@ -34,6 +35,7 @@ app.include_router(machines.router)
 app.include_router(reservations.router)
 app.include_router(payments.router)
 app.include_router(admin.router)
+app.include_router(notifications.router)
 
 @app.get("/health")
 def health():
