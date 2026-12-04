@@ -14,3 +14,8 @@ SUPABASE_SECRET_KEY = os.environ.get("SUPABASE_SECRET_KEY")
 
 # How long an unpaid reservation holds its time slot (FR-16).
 RESERVATION_HOLD_MINUTES = int(os.environ.get("RESERVATION_HOLD_MINUTES", "15"))
+
+# How often the machine simulator checks for due reservations.
+MACHINE_SIMULATION_INTERVAL_SECONDS = int(
+    os.environ.get("MACHINE_SIMULATION_INTERVAL_SECONDS", "15")
+)
