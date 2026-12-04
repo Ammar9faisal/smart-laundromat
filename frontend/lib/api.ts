@@ -17,6 +17,7 @@ export class ApiError extends Error {
 type RequestOptions = {
   method?: "GET" | "POST" | "PATCH" | "DELETE";
   body?: unknown;
+  signal?: AbortSignal;
 };
 
 export async function getAccessToken(): Promise<string | null> {
@@ -48,12 +49,14 @@ export async function api<T>(
     response = await fetch(`${API_URL}${path}`, {
       method: options.method ?? "GET",
       headers,
+      signal: options.signal,
       body:
         options.body === undefined
           ? undefined
           : JSON.stringify(options.body),
     });
   } catch {
+    if (options.signal?.aborted) throw new ApiError(0, "The request timed out. Please try again.");
     throw new ApiError(
       0,
       "Cannot reach the server. Make sure the backend is running."

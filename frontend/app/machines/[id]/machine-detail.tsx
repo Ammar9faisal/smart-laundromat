@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   CalendarDays,
   CheckCircle2,
@@ -32,10 +32,12 @@ import {
   titleCase,
 } from "@/lib/format";
 import type { Machine, MachineAvailability } from "@/lib/types";
+import { recommendedStart } from "@/lib/laundry-ai";
 import { useIsClient } from "@/lib/use-is-client";
-const DURATIONS = [30, 45, 60, 90, 120];
+const DURATIONS = [15, 30, 45, 60, 90, 120, 180];
 export default function MachineDetail() {
   const { id } = useParams<{ id: string }>();
+  const search = useSearchParams().toString();
   const isClient = useIsClient();
   if (!isClient)
     return (
@@ -43,10 +45,10 @@ export default function MachineDetail() {
         <LoadingState label="Loading machine…" />
       </AppShell>
     );
-  return <MachineDetailView key={id} id={id} />;
+  return <MachineDetailView key={`${id}?${search}`} id={id} search={search} />;
 }
-function bookingDefaults() {
-  const query = new URLSearchParams(window.location.search);
+function bookingDefaults(search: string) {
+  const query = new URLSearchParams(search);
   const fallback = nextHourDefaults();
   const date = query.get("date") || fallback.date;
   const time = query.get("start") || fallback.time;
@@ -54,13 +56,14 @@ function bookingDefaults() {
   return {
     date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : fallback.date,
     time: /^\d{2}:\d{2}$/.test(time) ? time : fallback.time,
-    duration: DURATIONS.includes(duration) ? duration : 60,
+    duration: Number.isInteger(duration) && duration >= 15 && duration <= 180 ? duration : 60,
+    slot: query.get("slot"),
   };
 }
-function MachineDetailView({ id }: { id: string }) {
+function MachineDetailView({ id, search }: { id: string; search: string }) {
   const router = useRouter();
   const { signedIn, loading: accountLoading } = useSession();
-  const [defaults] = useState(bookingDefaults);
+  const [defaults] = useState(() => bookingDefaults(search));
   const [machine, setMachine] = useState<Machine | null>(null);
   const [availability, setAvailability] = useState<MachineAvailability | null>(
     null,
@@ -128,7 +131,7 @@ function MachineDetailView({ id }: { id: string }) {
     setBooking(true);
     setError("");
     try {
-      const start = localDateTime(date, startTime);
+      const start = recommendedStart(date, startTime, defaults.slot);
       if (!Number.isFinite(start.getTime()))
         throw new Error("Choose a valid date and time.");
       const end = new Date(start.getTime() + duration * 60_000);
@@ -321,7 +324,7 @@ function MachineDetailView({ id }: { id: string }) {
                     onChange={(e) => setDuration(Number(e.target.value))}
                     disabled={booking}
                   >
-                    {DURATIONS.map((m) => (
+                    {Array.from(new Set([...DURATIONS, duration])).sort((a, b) => a - b).map((m) => (
                       <option key={m} value={m}>
                         {m} minutes
                       </option>
