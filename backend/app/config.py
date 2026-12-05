@@ -23,3 +23,7 @@ AI_REQUESTS_PER_MINUTE = max(1, min(60, int(os.environ.get("AI_REQUESTS_PER_MINU
 
 # Calendar interpretation is tied to the facility, not the customer browser.
 FACILITY_TIMEZONE = os.environ.get("FACILITY_TIMEZONE", "America/Toronto")
+# How often the machine simulator checks for due reservations.
+MACHINE_SIMULATION_INTERVAL_SECONDS = int(
+    os.environ.get("MACHINE_SIMULATION_INTERVAL_SECONDS", "15")
+)
