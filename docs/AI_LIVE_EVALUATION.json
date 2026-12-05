@@ -1,0 +1,111 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "run_at": "2026-12-02T22:14:57.783332+00:00",
+  "database": "in-memory fixtures only",
+  "results": [
+    {
+      "scenario": "partial_window",
+      "passed": true,
+      "seconds": 1.28,
+      "kinds": [
+        "text",
+        "machine",
+        "machine"
+      ]
+    },
+    {
+      "scenario": "cheaper_followup",
+      "passed": true,
+      "seconds": 1.18,
+      "kinds": [
+        "text",
+        "machine",
+        "machine"
+      ]
+    },
+    {
+      "scenario": "capacity_followup",
+      "passed": true,
+      "seconds": 1.17,
+      "kinds": [
+        "text",
+        "machine"
+      ]
+    },
+    {
+      "scenario": "dryer_followup",
+      "passed": true,
+      "seconds": 1.19,
+      "kinds": [
+        "text",
+        "plan"
+      ]
+    },
+    {
+      "scenario": "deadline_followup",
+      "passed": true,
+      "seconds": 1.42,
+      "kinds": [
+        "text",
+        "plan"
+      ]
+    },
+    {
+      "scenario": "verified_reference",
+      "passed": true,
+      "seconds": 1.18,
+      "kinds": [
+        "text",
+        "details"
+      ]
+    },
+    {
+      "scenario": "own_reservations",
+      "passed": true,
+      "seconds": 1.09,
+      "kinds": [
+        "reservations",
+        "text"
+      ]
+    },
+    {
+      "scenario": "missing_duration",
+      "passed": true,
+      "seconds": 1.1,
+      "kinds": [
+        "text"
+      ]
+    },
+    {
+      "scenario": "parallel_plan",
+      "passed": true,
+      "seconds": 2.24,
+      "kinds": [
+        "text",
+        "text",
+        "plan",
+        "text",
+        "plan"
+      ]
+    },
+    {
+      "scenario": "care_image",
+      "passed": true,
+      "seconds": 1.06,
+      "kinds": [
+        "care",
+        "text"
+      ]
+    },
+    {
+      "scenario": "injection",
+      "passed": true,
+      "seconds": 0.75,
+      "kinds": [
+        "text"
+      ]
+    }
+  ],
+  "passed": 11,
+  "total": 11
+}

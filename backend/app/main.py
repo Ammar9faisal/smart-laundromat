@@ -8,6 +8,7 @@ from app.routers import auth
 from app.routers import reservations
 from app.routers import payments
 from app.routers import admin
+from app.routers import ai
 from app.routers import notifications
 
 # Application events (reservations, payments) are logged at INFO. Tokens, card
@@ -22,6 +23,8 @@ app = FastAPI(
     version="1.0.0"
 )
 
+app.add_middleware(ai.AIRequestLimit)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
@@ -35,6 +38,7 @@ app.include_router(machines.router)
 app.include_router(reservations.router)
 app.include_router(payments.router)
 app.include_router(admin.router)
+app.include_router(ai.router)
 app.include_router(notifications.router)
 
 @app.get("/health")

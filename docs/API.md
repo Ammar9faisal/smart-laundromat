@@ -289,3 +289,27 @@ Every machine, including deactivated ones. `200` → list of machines · `401` �
 }
 ```
 `revenue` is the total of `SUCCEEDED` payments (refunded payments are excluded). `401` · `403`
+
+
+## LaundryAI
+
+`POST /api/ai/chat` — authenticated **customer** only. Accepts message, optional
+conversation_id, IANA timezone, optional base64 image/image_type and explicit
+confirm_care. Returns a conversation UUID and typed text/machine/plan/care components.
+
+`DELETE /api/ai/conversations/{conversation_id}` — authenticated customer; clears
+only their own context (204). No reservation or payment mutations are exposed.
+
+`DELETE /api/ai/conversations` clears all contexts owned by the authenticated
+customer (204), used best-effort before app logout.
+
+Chat responses also include `request_id` and may contain typed `details` or
+`reservations` components in addition to text/machine/plan/care. `X-Request-ID`
+correlates handled chat responses/errors with structured development logs.
+Calendar interpretation uses backend `FACILITY_TIMEZONE`; browser `timezone`
+remains validated but does not silently change the facility calendar.
+
+Errors: 401/403 authentication/role; 404 unavailable context; 409 context busy;
+413 body/image limit; 422 invalid input/image; 429 rate limit; 502 malformed AI
+output; 503 provider/configuration/database/capacity failure. Full payload contracts,
+configuration, scheduling rules and examples: [LaundryAI report](LAUNDRY_AI.md).

@@ -9,6 +9,7 @@ import {
   useRef,
   type ReactNode,
 } from "react";
+import LaundryAI from "@/components/laundry-ai";
 import { Toaster, toast } from "sonner";
 import { supabase } from "@/lib/supabase";
 import { ApiError, api, errorText } from "@/lib/api";
@@ -97,6 +98,9 @@ export function Providers({ children }: { children: ReactNode }) {
   }, [version, refresh]);
   async function signOut() {
     try {
+      // Best effort while the user's token is still available; logout itself
+      // must remain usable if the backend is down.
+      await api("/api/ai/conversations", { method: "DELETE", signal: AbortSignal.timeout(3000) }).catch(() => undefined);
       const { error: signOutError } = await supabase.auth.signOut();
       if (signOutError) throw signOutError;
       setProfile(null);
@@ -112,6 +116,7 @@ export function Providers({ children }: { children: ReactNode }) {
       value={{ profile, signedIn, loading, error, refresh, signOut }}
     >
       {children}
+      {signedIn && profile?.role === "customer" && <LaundryAI key={profile.id} />}
       <Toaster richColors closeButton position="bottom-right" theme="light" />
     </SessionContext.Provider>
   );
