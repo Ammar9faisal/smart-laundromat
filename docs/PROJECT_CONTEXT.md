@@ -163,7 +163,7 @@ Notify customers about meaningful reservation or machine events. Implement a mea
 
 ### AI Feature
 
-Implement natural-language availability search. For example:
+LaundryAI now implements natural-language search, parallel/per-load laundry planning and care-label scanning through a global customer chat widget and protected Gemini endpoint. See [LAUNDRY_AI.md](LAUNDRY_AI.md) for configuration, architecture, bounds and verification. No schema changes were required. The [AI improvement report](AI_IMPROVEMENT_REPORT.md) records structured tools, retained context, interval scheduling fixes and live fixture evaluation. Browser/real-photo verification remains outstanding. Example search:
 
 "Find an available washer with at least 10 kg capacity tomorrow afternoon."
 

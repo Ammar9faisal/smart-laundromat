@@ -153,7 +153,20 @@ are recorded in [the integration report](docs/INTEGRATION_REPORT.md).
 
 Unfinished features include profile editing through the application, scheduled hold
 expiration, automatic reservation lifecycle transitions, machine simulation,
-notifications, meaningful asynchronous processing, AI search, and fuller analytics.
+notifications, meaningful asynchronous processing, and fuller analytics.
+
+## LaundryAI
+
+Authenticated customers have a floating LaundryAI chatbot for natural-language machine
+search, deterministic laundry planning and garment care-label analysis. It preserves
+conversation state during page navigation and opens the existing reservation form
+for explicit customer confirmation. No dedicated AI page or automatic booking/payment
+is added. Configure `GEMINI_API_KEY` only in `backend/.env`; optional `GEMINI_MODEL`
+defaults to `gemini-3.5-flash-lite`. See [setup, architecture, limits and verification](docs/LAUNDRY_AI.md).
+No new database migrations are required. See the [AI audit and regression report](docs/AI_IMPROVEMENT_REPORT.md)
+for interval search, parallel planning, structured tools, conversation fixes and live
+fixture evaluation. Interactive browser checks remain outstanding; the default
+Turbopack build is blocked by this execution environment.
 
 ## Application Pages
 
@@ -356,7 +369,7 @@ The remaining work includes:
 - Machine status simulation
 - Notifications and asynchronous/event-driven processing
 - Complete administrative actions and analytics
-- AI-powered natural-language availability search
+- Real-photo and browser verification of LaundryAI
 - Browser end-to-end and local Supabase API testing
 - Live schema reconciliation and technology justification under revised specification section 8
 
