@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import {
   CalendarCheck2,
@@ -10,7 +12,11 @@ import {
 } from "lucide-react";
 import AppNav from "@/components/AppNav";
 import { MachineVisual } from "@/components/ui";
+import { useSession } from "@/components/providers";
+
 export default function HomePage() {
+  const { signedIn, loading } = useSession();
+
   return (
     <>
       <AppNav />
@@ -21,29 +27,41 @@ export default function HomePage() {
               <Sparkles size={14} />
               Your laundry, a little simpler
             </span>
+
             <h1>
               Fresh clothes.
               <br />
               More <span>free time.</span>
             </h1>
+
             <p>
               Skip the guesswork on laundry day. Find a washer or dryer, save
               your spot, and get back to the things you love.
             </p>
+
             <div className="hero-actions">
               <Link href="/machines" className="btn btn-primary">
                 <WashingMachine size={18} />
                 Find your machine
               </Link>
-              <Link href="/signup" className="btn btn-secondary">
-                Create an account
-              </Link>
+
+              {/* Display the appropriate button based on authentication */}
+              {!loading && (
+                <Link
+                  href={signedIn ? "/reservations" : "/signup"}
+                  className="btn btn-secondary"
+                >
+                  {signedIn ? "My reservations" : "Create an account"}
+                </Link>
+              )}
             </div>
+
             <div className="hero-note">
               <CheckCircle2 size={17} />
               Browse availability before you book.
             </div>
           </div>
+
           <div
             className="hero-art"
             role="img"
@@ -51,12 +69,14 @@ export default function HomePage() {
           >
             <MachineVisual />
             <MachineVisual type="DRYER" />
+
             <div className="art-label">
               <CalendarCheck2 size={23} />
               <span>
                 Save your spot<small>Plan laundry around your day</small>
               </span>
             </div>
+
             <div className="art-label art-bottom">
               <Clock3 size={22} />
               <span>
@@ -65,12 +85,16 @@ export default function HomePage() {
             </div>
           </div>
         </section>
+
         <section className="landing-section">
           <p className="eyebrow">Less waiting. More living.</p>
+
           <h2>Laundry day, made easy.</h2>
+
           <p className="muted">
             Everything you need to plan your next wash, all in one place.
           </p>
+
           <div className="feature-grid">
             {[
               {
@@ -99,6 +123,7 @@ export default function HomePage() {
             ))}
           </div>
         </section>
+
         <section className="landing-section">
           <div className="landing-cta">
             <div>
@@ -108,12 +133,14 @@ export default function HomePage() {
               <h2>A fresh start for your laundry day.</h2>
               <p>Your next wash is just a few clicks away.</p>
             </div>
+
             <Link href="/machines" className="btn btn-primary">
               Explore machines
             </Link>
           </div>
         </section>
       </main>
+
       <footer className="app-footer">
         <span>Smart Laundromat</span>
         <span>Make room for the rest of your day.</span>
