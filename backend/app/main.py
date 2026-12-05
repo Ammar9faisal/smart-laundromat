@@ -1,5 +1,6 @@
-#initialize FastAPI application and configure CORS middleware to allow requests from the frontend application running on http://localhost:3000
+# Initialize FastAPI and configure CORS for local and production environments.
 import logging
+import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -25,9 +26,22 @@ app = FastAPI(
 
 app.add_middleware(ai.AIRequestLimit)
 
+# Allow local frontend development.
+allowed_origins = [
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+]
+
+# Allow additional frontend origins configured in production.
+allowed_origins.extend(
+    origin.strip().rstrip("/")
+    for origin in os.getenv("CORS_ORIGINS", "").split(",")
+    if origin.strip()
+)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"]
@@ -40,6 +54,7 @@ app.include_router(payments.router)
 app.include_router(admin.router)
 app.include_router(ai.router)
 app.include_router(notifications.router)
+
 
 @app.get("/health")
 def health():
