@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useSession } from "@/components/providers";
 import { Button } from "@/components/ui";
+import NotificationBell from "@/components/notification-bell";
 
 export function Brand({ inverse = false }: { inverse?: boolean }) {
   return (
@@ -105,6 +106,13 @@ export default function AppNav() {
               <span className="muted text-sm">Loading account…</span>
             ) : signedIn ? (
               <>
+                {profile && (
+                  <NotificationBell
+                    key={profile.id}
+                    userId={profile.id}
+                  />
+              )}
+
                 <span
                   className="avatar"
                   title={profile?.full_name || "Your account"}
