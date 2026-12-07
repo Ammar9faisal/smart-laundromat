@@ -22,7 +22,7 @@ def test_concurrent_machine_cycle_calls():
         capture_output=True,
         text=True,
         check=True,
-        shell=True,
+        shell=False,
     )
 
     local_env = {}
