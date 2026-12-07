@@ -103,16 +103,30 @@ class ToolCall(StrictModel):
     reference: Literal["first", "second", "third", "cheapest", "selected"] | None = None
 
 
-
 class Extraction(StrictModel):
-    action: Literal["clarify", "search", "plan", "care", "tools", "done"]
+    action: Literal[
+        "chat",
+        "clarify",
+        "search",
+        "plan",
+        "care",
+        "tools",
+        "done"
+    ]
+
+    reply: str = Field(default="", max_length=1200)
     question: str = Field(default="", max_length=800)
+
     requirements: Requirements | None = None
     care: Care | None = None
     patch: IntentPatch | None = None
-    tool_calls: list[ToolCall] = Field(default_factory=list, max_length=4)
-    continue_tools: bool = False
 
+    tool_calls: list[ToolCall] = Field(
+        default_factory=list,
+        max_length=4
+    )
+
+    continue_tools: bool = False
 
 class Recommendation(StrictModel):
     kind: Literal["machine"] = "machine"

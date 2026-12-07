@@ -1,4 +1,5 @@
 """Approved read-only tool registry and bounded structured-output execution loop."""
+import re
 from dataclasses import dataclass, field
 from copy import deepcopy
 from datetime import timedelta
@@ -100,8 +101,26 @@ class ToolExecutor:
             return [Text(text="Unable to check live data right now. Retry this request or use the machine browser.")]
 
     def _execute(self, call):
-        # Patches merge server-side; never ask Gemini to rebuild complete state.
-        context = merge_patch(self.state.context, call.patch, self.zone)
+        previous_type = self.state.context.get("machine_type")
+
+        context = merge_patch(
+            self.state.context,
+            call.patch,
+            self.zone
+        )
+
+        new_type = context.get("machine_type")
+
+        # Invalidate old machine references when switching machine type.
+        if (
+            new_type is not None
+            and new_type != previous_type
+            and call.reference is None
+        ):
+            self.state.selected = None
+            self.state.options = []
+            self.state.machine_options = []
+
         if call.reference:
             context["machine_id"] = choose_reference(self.state, call.reference)
             self.state.selected = context["machine_id"]
@@ -196,7 +215,40 @@ class ToolExecutor:
 
 
 def run_turn(message, session, db, owner, zone, extract, image=None):
+    normalized = re.sub(r"\s+", " ", message.casefold().strip()).rstrip(".!? ")
+
+    # Reset the active search, not reservations or verified care restrictions.
+    if not image and re.fullmatch(
+        r"(?:never\s*mind|forget it|start over|let['’]?s start over|reset my search)",
+        normalized,
+    ):
+        session.structured = Conversation()
+        event("search_context_reset")
+        return [Text(text="No problem! What would you like help with next?")]
+
     executor = ToolExecutor(db, session, owner, zone)
+
+    # Route only simple, unambiguous machine browsing requests directly.
+    if not image:
+        browse = re.fullmatch(
+            r"(?:please )?(?:find(?: me)?|show(?: me)?|search for|look for|i need|i want)"
+            r"\s+(?:(?:a|some)\s+)?(washer|washers|dryer|dryers)(?: please)?",
+            normalized,
+        )
+        if browse:
+            machine_type = "DRYER" if browse.group(1).startswith("dryer") else "WASHER"
+            session.structured.context.pop("machine_id", None)
+            session.structured.selected = None
+            session.structured.options = []
+            session.structured.machine_options = []
+
+            call = ToolCall(name="search_machines", patch=IntentPatch(machine_type=machine_type))
+            event("parsed_intent", action="tools", tools=["search_machines"], round=0)
+            output = executor.execute(call)
+            if executor.failures and not any(not isinstance(c, Text) for c in output):
+                raise HTTPException(503, "Unable to check live machines right now. Please try again or use the machine browser.")
+            return output
+
     components, reports, executed = [], [], set()
     for round_number in range(3):
         history = list(session.history)
@@ -220,6 +272,32 @@ def run_turn(message, session, db, owner, zone, extract, image=None):
             return [CareResult(analysis=result.care), Text(text="Review every instruction against your label before confirming; upload a clearer photo if uncertain.")]
         if result.action == "care":
             return components + [Text(text="Attach a photograph of one garment care label to analyze it.")]
+
+        # Ordinary conversation does not require database tools.
+        if result.action == "chat":
+
+            # Preserve verified results from previous tool rounds.
+            if components:
+                return components
+
+            # Reject mixed conversational and operational responses.
+            if (
+                result.tool_calls
+                or result.patch is not None
+                or result.requirements is not None
+                or result.care is not None
+                or result.continue_tools
+            ):
+                raise HTTPException(
+                    502,
+                    "I couldn't quite understand that request. "
+                    "Could you try rephrasing it?"
+                )
+
+            reply = result.reply.strip()
+
+            return [Text(text=reply or "Hi! What can I help you with today?")]
+
         calls = result.tool_calls
         if not calls and result.action in ("search", "plan"):
             # Compatibility with previous extraction format and deterministic tests.
@@ -246,7 +324,7 @@ def run_turn(message, session, db, owner, zone, extract, image=None):
                     question = "Please choose a future time window within 30 days."
                 if question:
                     return [Text(text=question)]
-            return [Text(text="I can search live machines and slots, compare options, plan loads, show your reservations or scan a care label. Do you need a washer, dryer, or help with your reservations?")]
+            return [Text(text="What would you like help with? I can help you find a machine or plan your laundry.")]
         limit_reached = False
         for call in calls:
             if round_number == 0:
