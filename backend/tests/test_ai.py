@@ -159,7 +159,7 @@ def test_optimization(preference, expected):
 def test_booking_handoff_is_read_only(client, fake_auth, monkeypatch):
     fake_auth.db = db([machine()])
     monkeypatch.setattr(ai, "extract", lambda *args: Extraction(action="search", requirements=requirements()))
-    result = client.post("/api/ai/chat", headers=HEADERS, json={"message": "Find washer"})
+    result = client.post("/api/ai/chat", headers=HEADERS, json={"message": "Find me a washer for a 60-minutes reservation"})
     assert result.status_code == 200
     card = result.json()["components"][1]
     assert card["kind"] == "machine" and card["machine"]["id"] == 1

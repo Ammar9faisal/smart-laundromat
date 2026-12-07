@@ -1,21 +1,18 @@
-# LaundryAI setup and operations
+# LaundryAI Setup and Operations
 
-LaundryAI is the authenticated customer's floating assistant. It can browse real
-machines, search bookable intervals, compare options, plan separate compatible loads
-with optional parallel operation, show the caller's reservations, and interpret a
-care-label image. It opens the existing reservation form for explicit confirmation;
-it never creates bookings or payments itself.
+LaundryAI is a customer-only assistant supporting natural conversation,
+machine browsing, reservation-slot searches, laundry planning,
+reservation history and garment care-label analysis.
 
-The [AI improvement report](AI_IMPROVEMENT_REPORT.md) contains the current architecture,
-root-cause audit, before/after examples, changed files, test results and limitations.
-The [live fixture evaluation artifact](AI_LIVE_EVALUATION.json) records the paced
-provider evaluation. Initial implementation behavior was audited and improved on
-December 2, 2026; the improvement report is the current behavior reference.
+It recommends options but never creates reservations or processes payments.
 
-## Enable it
+See the [AI Improvement Report](AI_IMPROVEMENT_REPORT.md) for architecture,
+implementation history and verification results.
 
-Install backend dependencies in the Python 3.12 virtual environment, then add to
-`backend/.env` alongside the existing Supabase settings:
+## Setup
+
+Use Python 3.12 and add the following to `backend/.env` alongside
+the existing Supabase settings:
 
 ```dotenv
 GEMINI_API_KEY=your_google_ai_studio_api_key
@@ -25,13 +22,13 @@ AI_REQUESTS_PER_MINUTE=10
 FACILITY_TIMEZONE=America/Toronto
 ```
 
-Only `GEMINI_API_KEY` is required. Other values shown are defaults. Provider timeout
-is clamped to 1–60 seconds; request rate to 1–60 messages/minute per user/process.
-The model must support image input and JSON Schema output. Credentials belong only
-in the backend, never `NEXT_PUBLIC_` variables or Git. No new frontend configuration
-or database migration is required.
+Only `GEMINI_API_KEY` is required for AI configuration.
+Other values are documented defaults.
 
-Restart FastAPI after changing environment variables, then run the frontend:
+The model must support images and JSON Schema output.
+Keep credentials server-side and out of Git.
+
+### Backend
 
 ```sh
 cd backend
@@ -40,89 +37,187 @@ python -m pip install -r requirements.txt
 fastapi dev app/main.py
 ```
 
+API documentation: http://127.0.0.1:8000/docs
+
+### Frontend
+
+From the repository root in a separate terminal:
+
 ```sh
 cd frontend
 npm run dev
 ```
 
-Sign in as a customer and open LaundryAI at the bottom right. Admin and signed-out
-requests are independently rejected by the AI API. Calendar words such as tomorrow
-use the facility timezone; recommendation cards use the browser's local display zone.
+Open http://localhost:3000, sign in as a customer and select
+the LaundryAI button.
 
-## Using the assistant
+Restart FastAPI after changing environment settings.
 
-A complete example is “Find an 8 kg washer tomorrow between 1 PM and 5 PM for a
-60-minute cycle under $10.” The four-hour window is a search range, not a four-hour
-booking. Follow-ups can change only budget, capacity, deadline, drying needs or the
-optimization preference. “First option” and “the cheaper one” use verified server
-results; an ambiguous “that machine” prompts a question.
+## Usage
 
-Durations are requested from the customer because the database does not record cycle
-durations or programs. Capacity is an optional search filter; planning needs known
-per-load weights and separate compatible loads. Supported booking durations are any
-whole minute from 15 to 180, with starts rounded forward to the form's 15-minute grid.
+| Request | Behaviour |
+| --- | --- |
+| Hello / Thank you | Natural conversation |
+| Find me a washer / dryer | Browse matching machines |
+| Washer is done, find me a dryer | Switch machine type |
+| Nevermind / Start over | Reset active search |
+| Find a washer tomorrow between 1 PM and 5 PM for 15 minutes | Search bookable intervals |
+| Something cheaper / first option | Refine or reference results |
+| Plan my washing and drying | Generate laundry schedules |
+| Show my reservations | Retrieve caller-owned reservations |
+| Upload a care label | Interpret garment instructions |
 
-For multiple loads, describe each load's weight and durations, and say whether to run
-in parallel. The planner respects machine occupancy, each wash-to-dry dependency,
-actual prices and the total budget. It does not infer that garments are compatible.
-Temperature/program requirements need staff verification. Transfer time is not
-modelled and bounded searches may not prove a global optimum. Plans are proposals,
-not holds, and each step needs its own explicit reservation and simulated payment.
-If a step becomes unavailable, replan the remaining work; multi-step booking is not
-atomic and the assistant does not track or claim partial booking confirmations.
+## Conversation Context
 
-If no exact fit exists, alternatives clearly identify changed budget, start/deadline
-or day. They do not rewrite the retained original requirements or reduce capacity
-silently. Care analysis is provisional, requires customer verification, and cannot
-override missing program metadata or known washing/drying restrictions.
+Simple machine searches and explicit search resets bypass Gemini.
+Other requests use Gemini structured output and approved backend tools.
 
-## API and bounds
+Follow-ups retain previously supplied requirements. Switching machine
+types invalidates inherited machine IDs unless explicitly replaced.
 
-`POST /api/ai/chat` accepts `message`, optional `conversation_id`, IANA `timezone`,
-optional base64 `image`/`image_type`, and explicit `confirm_care`. It returns a server
-conversation UUID, request correlation UUID and typed text/machine/plan/care/details/
-reservations components. Use a Supabase bearer token; no user ID is accepted.
+Search resets preserve chat history and garment-care verification.
+Use the trash button to clear the entire conversation.
 
-`DELETE /api/ai/conversations/{uuid}` clears that caller-owned context.
-`DELETE /api/ai/conversations` clears all of the authenticated caller's contexts;
-app logout calls this best-effort while the token is available. Neither touches
-reservations or payments. Unknown/foreign contexts are never exposed.
+## Scheduling and Planning
 
-Limits: 4000 message characters, 40 active machines, a 24-hour search window, four
-loads, up to three model rounds/eight distinct calls, at most 256 candidate plan
-states, four concurrent AI operations per process. Body limit is 2,900,000 actual
-streamed bytes. Images must be valid single-frame JPEG/PNG/WebP, at most 2 MiB decoded
-and 12 megapixels. Metadata is stripped by re-encoding; images are not persisted.
+Machine browsing shows current status, not guaranteed future availability.
 
-Use **one API worker**: context and rates are bounded in-memory state with a 30-minute
-inactivity TTL. Reloading the page discards the local transcript; navigation preserves
-it. Server restarts discard server context. The frontend retains failed drafts and
-can start fresh after an expired ID. Provider failures/quota exhaustion remain possible.
-No retry can bypass Google quotas; use the machine browser while AI is unavailable.
+A search window is not the booking duration. Calendar expressions use
+the facility timezone; recommendation cards display browser-local time.
+
+For laundry planning, provide:
+
+- Separate compatible loads and per-load weights.
+- Washing and drying durations.
+- Available time window and budget.
+- Whether parallel operation is acceptable.
+
+Alternatives identify changed constraints without silently modifying
+original requirements.
+
+Each plan step requires a separate reservation and simulated payment.
+If a step becomes unavailable, replan the remaining work.
+
+## Care-Label Analysis
+
+Upload a clear photograph of one garment care label.
+
+Results are provisional and require customer verification.
+Unsupported temperatures and programs require staff confirmation.
+
+## Frontend Controls
+
+- Immediate message display and input clearing.
+- Thinking indicator during request processing.
+- Failed-message and attachment recovery.
+- Duplicate submission prevention.
+- Enter to send; Shift+Enter for multiline input.
+- Outside-click, Escape and button minimization.
+- Expand or reduce the popup.
+- Preserve conversation while minimized.
+
+Popup interactions and request preservation require browser verification.
+
+## API
+
+All endpoints require a Supabase bearer token and customer authorization.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /api/ai/chat` | Send a message or care-label image |
+| `DELETE /api/ai/conversations/{uuid}` | Clear one caller-owned conversation |
+| `DELETE /api/ai/conversations` | Clear all caller-owned conversations |
+
+Chat accepts `message`, optional `conversation_id`, `timezone`,
+`image`, `image_type` and `confirm_care`.
+
+Response components: `text`, `machine`, `plan`, `care`, `details`
+and `reservations`.
+
+Clearing conversations does not modify reservations or payments.
+Logout attempts authenticated context cleanup.
+
+## Operational Limits
+
+| Resource | Limit |
+| --- | --- |
+| Message | 4,000 characters |
+| Request body | 2,900,000 bytes |
+| Image | 2 MiB, 12 megapixels |
+| Image formats | Single-frame JPEG, PNG, WebP |
+| Search window | 24 hours |
+| Reservation horizon | 30 days |
+| Reservation duration | 15–180 whole minutes |
+| Start-time grid | 15 minutes |
+| Active machines | 40 |
+| Loads | 4 |
+| Candidate plan states | 256 |
+| Model rounds | 3 per request |
+| Distinct tool calls | 8 per request |
+| Concurrent AI operations | 4 per process |
+| Conversation inactivity TTL | 30 minutes |
+| Default provider timeout | 25 seconds |
+| Default rate | 10 messages/minute/user/process |
+| Frontend timeout | 90 seconds |
+
+Use **one API worker** because conversation state and rate counters
+are process-local.
+
+Server restarts clear backend context. Page reloads discard local
+chat history. Images are re-encoded to strip metadata and are not
+persisted by the application.
+
+Customers can use the regular machine browser if Gemini is unavailable.
 
 ## Verification
 
+### Backend
+
 ```sh
 cd backend
-.venv/bin/python -m pytest
+.venv/bin/python -m pytest -q
+.venv/bin/python -m pytest tests/test_ai_conversation.py -v
 .venv/bin/python -m pytest tests/test_ai_evaluation.py -v
-cd ../frontend
+```
+
+### Frontend
+
+```sh
+cd frontend
 node --test tests/laundry-ai.test.mjs
 npm run lint
 npx tsc --noEmit
 npm run build
 ```
 
-Opt-in live evaluation from the repository root:
+### Results — December 6, 2026
+
+| Check | Result |
+| --- | --- |
+| Backend regression | 250 passed, 1 skipped |
+| Conversational tests | 21 passed |
+| Frontend tests | 3 passed |
+| TypeScript and ESLint | Passed |
+| Turbopack production build | Passed |
+| Page generation | 11/11 |
+| Localhost conversation | 7 scenarios passed |
+
+Conversational tests are included in the backend total.
+See the improvement report for outstanding verification.
+
+### Live Gemini Evaluation
+
+From the repository root:
 
 ```sh
 backend/.venv/bin/python scripts/evaluate_laundry_ai.py --live \
   --output /tmp/laundry-ai-live-evaluation.json
 ```
 
-The live runner uses synthetic text/images and in-memory database fixtures only.
-It defaults to eight seconds between scenarios to respect provider rate quotas.
-It does not create customers, reservations or payments, or access shared Supabase.
-Actual garment photographs, mobile/keyboard interactions, the normal Turbopack build
-and shared-database end-to-end checks still require the team's normal environment;
-see the improvement report for the precise evidence and limits.
+The runner uses synthetic prompts, images and in-memory database fixtures.
+It does not access shared Supabase or create actual bookings or payments.
+
+[AI_LIVE_EVALUATION.json](AI_LIVE_EVALUATION.json) contains the historical
+December 2 evaluation results.
+
+No additional database migrations or infrastructure are required.

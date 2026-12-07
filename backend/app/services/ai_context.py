@@ -40,6 +40,15 @@ def merge_patch(context: dict, patch: IntentPatch, zone: str, now: datetime | No
     changes = patch.model_dump(exclude_unset=True)
     # Optional null fields mean no change. Budget removal is explicit.
     changes = {k: v for k, v in changes.items() if v is not None}
+    # A different machine type invalidates an old machine selection.
+    # Preserve other requirements unless explicitly changed.
+    new_machine_type = changes.get("machine_type")
+    if (
+        new_machine_type is not None
+        and new_machine_type != merged.get("machine_type")
+    ):
+        if "machine_id" not in changes:
+            merged.pop("machine_id", None)
     if "load_requirements" not in changes and merged.get("load_requirements"):
         for field in ("capacity_kg", "duration_minutes", "dryer_minutes", "special_care"):
             if field in changes:
