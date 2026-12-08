@@ -4,7 +4,6 @@ Requires local Supabase running and explicit local credentials.
 """
 
 import os
-import subprocess
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -15,25 +14,9 @@ from supabase import create_client
     os.environ.get("RUN_LOCAL_SIMULATION_TESTS") != "1",
     reason="Only run explicitly against local Supabase",
 )
-
 def test_concurrent_machine_cycle_calls():
-    result = subprocess.run(
-        ["npx", "supabase", "status", "-o", "env"],
-        capture_output=True,
-        text=True,
-        check=True,
-        shell=True,
-    )
-
-    local_env = {}
-
-    for line in result.stdout.splitlines():
-        if "=" in line:
-            name, value = line.split("=", 1)
-            local_env[name] = value.strip().strip('"')
-
-    url = local_env.get("API_URL", "")
-    key = local_env.get("SERVICE_ROLE_KEY", "")
+    url = os.environ.get("TEST_SUPABASE_URL", "")
+    key = os.environ.get("TEST_SUPABASE_SECRET_KEY", "")
 
     if url not in (
         "http://127.0.0.1:54321",
@@ -42,7 +25,7 @@ def test_concurrent_machine_cycle_calls():
         pytest.fail("Concurrency test requires local Supabase")
 
     if not key:
-        pytest.fail("Local service role key is required")
+        pytest.fail("TEST_SUPABASE_SECRET_KEY is required")
 
 
     reservation_id = os.environ.get(

@@ -1,6 +1,6 @@
 """Opt-in API tests for an explicitly configured disposable local Supabase.
 
-Never reads backend/.env for test credentials. See docs/INTEGRATION_REPORT.md.
+Never reads backend/.env for test credentials. See docs/TESTING.md.
 """
 
 import os

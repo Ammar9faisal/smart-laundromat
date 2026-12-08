@@ -1,5 +1,5 @@
 begin;
-insert into auth.users values ('00000000-0000-4000-8000-0000000000a1', 'local@example.com', '{"role":"admin"}');
+insert into auth.users (id, email, raw_user_meta_data) values ('00000000-0000-4000-8000-0000000000a1', 'local@example.com', '{"role":"admin"}');
 do $$ begin
     if (select role from public.profiles where id = '00000000-0000-4000-8000-0000000000a1') <> 'customer' then
         raise exception 'FAIL: signup metadata escalated role';
