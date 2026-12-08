@@ -4,7 +4,7 @@ LaundryAI is a customer-only assistant for machine discovery, availability searc
 
 ## Request processing
 
-The frontend sends a Supabase access token, message, and optional conversation ID or attachment to FastAPI. The API verifies the customer role. Gemini extracts a typed request or interprets the image using structured output. FastAPI validates that output with strict Pydantic models, resolves references against verified prior results, and runs the requested operation from a fixed allowlist. Prices, available intervals, and booking details come from application data. [API contract](API.md#laundryai) · [Gemini settings](DEPLOYMENT.md#environment-variables)
+The frontend sends a Supabase access token, message, and optional conversation ID or attachment to FastAPI. The API verifies the customer role. Simple machine catalog searches and explicit search resets run locally. Gemini handles other turns, including general conversation, typed intent extraction, and care-label interpretation. FastAPI validates that output with strict Pydantic models, resolves references against verified prior results, and runs the requested operation from a fixed allowlist. Prices, available intervals, and booking details come from application data. [API contract](API.md#laundryai) · [Gemini settings](DEPLOYMENT.md#environment-variables)
 
 | Read-only operation | Behavior |
 |---|---|
@@ -14,7 +14,7 @@ The frontend sends a Supabase access token, message, and optional conversation I
 | `my_reservations` | Fetch at most 20 of the caller's bookings using an explicit owner filter and user-scoped RLS. |
 | `analyze_care` | Interpret the label's washing, drying, bleaching, ironing, and professional care guidance. The customer can confirm a high-confidence result. Unclear or restricted care instructions constrain recommendations. |
 
-The server retains structured constraints and verified options alongside recent turns. A follow-up such as “the cheaper one” can refer to a prior result. A prompt such as “Find a washer tomorrow between 1 and 5 p.m. for 60 minutes” describes a search window and a separate cycle duration. The facility timezone governs relative dates. The UI displays times in the browser's zone.
+The server retains structured constraints and verified options alongside recent turns. Switching machine types clears an inherited machine ID unless the turn explicitly replaces it. A search reset clears active requirements while preserving chat history and care verification. The clear-chat control starts a new conversation. A follow-up such as “the cheaper one” can refer to a prior result. A prompt such as “Find a washer tomorrow between 1 and 5 p.m. for 60 minutes” describes a search window and a separate cycle duration. The facility timezone governs relative dates. The UI displays times in the browser's zone.
 
 ## Validation and failure behavior
 

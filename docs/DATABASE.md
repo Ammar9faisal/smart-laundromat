@@ -1,6 +1,6 @@
 # Database design and setup
 
-The nine versioned migrations define the reproducible Supabase PostgreSQL schema. Supabase manages `auth.users`. All application tables are in `public`. [SQL migrations](../supabase/migrations)
+The ten versioned migrations define the reproducible Supabase PostgreSQL schema. Supabase manages `auth.users`. All application tables are in `public`. [SQL migrations](../supabase/migrations)
 
 | Table | Keys | Purpose and constraints |
 |---|---|---|
@@ -23,7 +23,7 @@ The profile, reservation owner, payment, and notification ownership foreign keys
 | `record_payment` | Service role. Locks and checks the reservation for the verified payer. Records the simulated result, and confirms the booking on success. Same-user idempotency and the unique indexes protect repeated requests. |
 | `get_machine_busy_slots` and `get_available_machines` | Public reads. Return time ranges or eligible machines while accounting for unexpired holds. Busy-slot queries allow up to 31 days. |
 | `expire_stale_reservations` | Trusted execution. Expires lapsed unpaid holds. The versioned Supabase job `expire-stale-reservations` invokes it every 30 seconds. |
-| `advance_machine_cycle` | Service role. Locks the machine and reservation in that order. Starts eligible paid cycles during their slots and completes ended cycles only if the machine is still in use. Rechecks state under lock to prevent duplicate transitions and notifications. |
+| `advance_machine_cycle` | Service role. Locks the machine and reservation in that order. Starts eligible paid cycles during their slots and completes ended cycles only if the machine is still in use. Rechecks state under lock to prevent duplicate transitions and notifications. The versioned Supabase job `advance-machine-cycles` runs every 15 seconds. |
 
 ## Row Level Security and triggers
 
@@ -35,7 +35,7 @@ The profile, reservation owner, payment, and notification ownership foreign keys
 
 ## Migration and local setup
 
-For a fresh disposable Supabase project, apply the SQL files under `supabase/migrations/` in filename order. On hosted Supabase, use the SQL Editor for the disposable project or your team's configured Supabase CLI workflow. The final migration requires `pg_cron` with interval scheduling in seconds. For an isolated Supabase CLI project and SQL test commands, see [Testing](TESTING.md#reproduce).
+For a fresh disposable Supabase project, apply the SQL files under `supabase/migrations/` in filename order. On hosted Supabase, use the SQL Editor for the disposable project or your team's configured Supabase CLI workflow. The two scheduling migrations require `pg_cron` with interval scheduling in seconds. The simulation migration requires execution as `postgres`. For an isolated Supabase CLI project and SQL test commands, see [Testing](TESTING.md#reproduce).
 
 After migration, add sample inventory through the SQL Editor on the disposable project.
 

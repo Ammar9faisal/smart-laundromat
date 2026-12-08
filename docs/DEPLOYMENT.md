@@ -29,6 +29,7 @@ backend service environment. Use the same Supabase project for frontend and back
 | `NEXT_PUBLIC_SUPABASE_URL` | Frontend build | Required. Browser-accessible Supabase URL. |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Frontend build | Required. Supabase publishable key. |
 | `NEXT_PUBLIC_API_URL` | Frontend build | Defaults to `http://127.0.0.1:8000`. Use the browser-accessible HTTPS API base URL on Render. |
+| `CORS_ORIGINS` | Backend | Optional comma-separated frontend origins. Set the public Render frontend origin for a split-origin deployment. |
 | `SUPABASE_URL` | Backend and worker | Required. URL reachable from the backend process. |
 | `SUPABASE_KEY` | Backend and worker | Required. Publishable key used for public and user-scoped requests. |
 | `SUPABASE_SECRET_KEY` | Backend and worker | Required for simulated payment writes and the machine worker. Keep server-side. |
@@ -49,7 +50,7 @@ optional care-label images to Gemini through FastAPI. See the [LaundryAI guide](
 
 ## CORS
 
-The checked-in API permits `http://localhost:3000` and `http://127.0.0.1:3000`, with the allowlist defined in code. The hosted API accepted an authorization preflight from the exact public frontend origin during submission verification. Reproducing cross-origin hosting requires allowing that deployed origin. Supabase Auth redirect settings are managed separately.
+The API permits `http://localhost:3000` and `http://127.0.0.1:3000` by default and takes additional origins from `CORS_ORIGINS`. The hosted API accepted an authorization preflight from the exact public frontend origin during submission verification. Reproducing cross-origin hosting requires allowing that deployed origin. Supabase Auth redirect settings are managed separately.
 
 ## Supabase schema and scheduled jobs
 
@@ -59,11 +60,7 @@ Triggers create confirmation and cancellation notifications. The database RPC
 `advance_machine_cycle` advances due paid reservations and records a notification
 when a cycle completes.
 
-The team identifies Supabase `pg_cron` as the hosted scheduler for reservation
-expiration and machine simulation. The repository defines the expiration job.
-For machine simulation it contains the cycle RPC and a standalone Python worker
-for native local runs. The hosted simulation job name, schedule, and recent run
-status require confirmation in Supabase.
+Versioned Supabase migrations register both jobs with `pg_cron`. The machine scheduling migration `20261206210000_schedule_machine_simulation.sql` registers `advance-machine-cycles` every 15 seconds. It uses the cycle RPC for due reservations and handles completions first for a machine. A standalone Python worker is also available for native local runs. Confirm the applied migration and recent successful runs in hosted Supabase.
 
 The corrective migration `20261205060000_fix_reservation_expiration.sql` updates
 hold expiry logic. The next migration

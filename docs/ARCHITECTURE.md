@@ -10,7 +10,7 @@ flowchart LR
     API -->|Supabase SDK and PostgREST| DB[(Supabase PostgreSQL)]
     API -->|Structured requests| Gemini[Google Gemini]
     Worker[Standalone Python machine worker] -->|Cycle RPC| DB
-    Cron[Supabase pg_cron] -->|Expire unpaid holds| DB
+    Cron[Supabase pg_cron] -->|Expire holds and advance cycles| DB
 ```
 
 | Layer | Responsibilities |
@@ -26,7 +26,7 @@ FastAPI validates and submits a booking to a PostgreSQL function. The function l
 
 FastAPI checks the caller and reservation before simulating payment. The database records the outcome and, on success, confirms the booking in one transaction. Payment idempotency keys and a unique index on successful or refunded payments handle repeated attempts. Cancellation can update the reservation, refund the simulated payment where eligible, and create a notification in one transaction. [Transaction rules](DATABASE.md#transactions-and-concurrency)
 
-Reservation status updates trigger confirmation or cancellation notifications inside the transaction. The machine worker independently scans for due cycles. The cycle RPC locks the machine and reservation, rechecks state, and atomically updates both rows. Completion inserts a notification in the same transaction. The frontend polls for the caller's notifications. Supabase `pg_cron` independently releases stale unpaid holds. See the deployment guide for the status of the hosted simulation schedule. [Deployment and schedules](DEPLOYMENT.md#supabase-schema-and-scheduled-jobs)
+Reservation status updates trigger confirmation or cancellation notifications inside the transaction. The machine worker independently scans for due cycles. The cycle RPC locks the machine and reservation, rechecks state, and atomically updates both rows. Completion inserts a notification in the same transaction. The frontend polls for the caller's notifications. Supabase `pg_cron` independently releases stale unpaid holds and advances due cycles. The standalone worker provides the same cycle transitions through the RPC for local operation. [Deployment and schedules](DEPLOYMENT.md#supabase-schema-and-scheduled-jobs)
 
 ## Security, reliability, and operational limits
 
@@ -43,7 +43,7 @@ attributed to the authors of the corresponding implementation commits.
 | Member | Contributions evidenced in Git history |
 |---|---|
 | Ammar Faisal | Initial application setup, Supabase integration, machine browsing, UI updates, and LaundryAI. |
-| Joseph Ajeigbe | Notification centre integration and scheduled expiry of unpaid reservations. |
+| Joseph Ajeigbe | Notification centre integration, scheduled expiry, production CORS, and LaundryAI conversation updates. |
 | Manoj Ravichandran | Notification schema, policies and triggers, and the machine simulation worker. |
 | Samuel Orekoya | Reservation and payment schema, core REST endpoints and UI, administration, and automated tests. |
 

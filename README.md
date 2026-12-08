@@ -6,7 +6,7 @@ Ammar Faisal, Joseph Ajeigbe, Manoj Ravichandran, and Samuel Orekoya
 
 The platform lets customers find a washer or dryer, reserve a time slot, and complete a simulated payment. Its core objective is to keep machine bookings consistent when customers compete for the same slot. Customers can sign up, sign in, filter machines, view availability, manage their reservations, and read in-app notifications. Administrators can manage machines, inspect bookings and payments, and view operational summaries. LaundryAI helps customers search availability, plan loads, and interpret garment care labels.
 
-Next.js App Router, React, TypeScript, and Tailwind CSS provide the frontend. A Python 3.12 FastAPI modular monolith exposes REST endpoints. Supabase provides Auth, PostgREST, and PostgreSQL. Database transactions prevent overlapping bookings and record notifications. A separate worker can simulate machine cycles, and a Supabase scheduled job expires unpaid holds. FastAPI integrates with Google Gemini for LaundryAI. [System architecture](docs/ARCHITECTURE.md)
+Next.js App Router, React, TypeScript, and Tailwind CSS provide the frontend. A Python 3.12 FastAPI modular monolith exposes REST endpoints. Supabase provides Auth, PostgREST, and PostgreSQL. Database transactions prevent overlapping bookings and record notifications. Supabase scheduled jobs advance machine cycles and expire unpaid holds. A separate worker can run the cycle simulation locally. FastAPI integrates with Google Gemini for LaundryAI. [System architecture](docs/ARCHITECTURE.md)
 
 ## Deployment and source
 

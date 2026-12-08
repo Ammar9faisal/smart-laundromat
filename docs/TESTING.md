@@ -4,7 +4,7 @@ The regression suite checks the REST contract, input validation, customer and ad
 
 ## Submission cleanup regression
 
-December 8, 2026. The application baseline is `358824f` with the submission changes in the working tree. Local verification used macOS arm64, Python 3.12.6/3.12.7, pytest 9.2.0, and Node.js 24.1.0.
+December 8, 2026. The initial cleanup was verified on application baseline `358824f`. The integration with the newer GitHub master includes the December 6 conversation and scheduling changes. Local verification used macOS arm64, Python 3.12.6/3.12.7, pytest 9.2.0, and Node.js 24.1.0.
 
 | Check | Status and observed result |
 |---|---|
@@ -20,6 +20,16 @@ December 8, 2026. The application baseline is `358824f` with the submission chan
 | Fresh Supabase and live Gemini reruns | **Unexecuted in this cleanup.** Earlier verified results are recorded below. |
 | Interactive browser workflows | **Unexecuted.** The HTTP check covers reachability. Account workflows, admin controls, notification rendering, and mobile/keyboard behavior require separate manual verification. |
 
+## Regression after merging GitHub master
+
+The combined application passed **250 backend tests** and skipped the opt-in
+local Supabase race. All three frontend tests, ESLint, TypeScript, and the default
+Turbopack production build passed. The 25 API method/path pairs matched local
+OpenAPI. Configured production and loopback CORS origins passed preflight, and
+an unlisted origin returned 400. The refreshed submission ZIP contains 125 files.
+The added simulation scheduling migration was reviewed in source and was not
+executed in this regression.
+
 ## Verified disposable database results
 
 Earlier December 8 checks ran against Supabase CLI 3.5.0 and PostgreSQL 17.12. The previous native Turbopack build also passed on the host with placeholder configuration. Both build environments reported an unrelated lockfile outside the checkout.
@@ -33,11 +43,11 @@ Earlier December 8 checks ran against Supabase CLI 3.5.0 and PostgreSQL 17.12. T
 | Concurrent machine transitions | **Passed.** Two calls to advance the same due cycle returned one `STARTED` and one `NO_ACTION`. With that race enabled, the backend suite reported 230 passes. |
 | Scheduled expiration | **Passed.** The 30-second job was active and a stale fixture became `EXPIRED` without a manual RPC invocation. |
 
-The tests establish behavior in the disposable environment. Hosted Supabase migration history and cron run history require confirmation. A cycle whose entire slot elapses during worker downtime can remain `CONFIRMED`. Machine failure states are covered by simulation tests, while current automated notifications are confirmation, cancellation, and cycle completion.
+These results cover the nine migrations on the initial baseline. Hosted Supabase migration history and cron run history require confirmation. The newer checkout includes a tenth migration for automated machine cycles. A cycle whose entire slot elapses during worker downtime can remain `CONFIRMED`. Machine failure states are covered by simulation tests, while current automated notifications are confirmation, cancellation, and cycle completion.
 
 ## LaundryAI evaluation
 
-The offline suite exercises structured input, conversation ownership, real scheduling logic with controlled availability, provider failures, and validation. On December 2, the paced Gemini evaluation passed **11/11** scenarios with `gemini-3.5-flash-lite`. Scenarios included multi-turn filters, schedule planning, verified references, missing details, a synthetic care-label image, and an input attempting to change assistant behavior. Scenario time ranged from 0.75 to 2.24 seconds, excluding pacing. An earlier rapid run encountered provider quota errors. The sample establishes these fixture outcomes. Real photographs and general-purpose accuracy require separate evaluation. [Evaluation JSON](AI_LIVE_EVALUATION.json)
+The offline suite exercises structured input, conversation ownership, real scheduling logic with controlled availability, provider failures, and validation. The December 6 conversation update documented 21 passing conversational tests and seven successful localhost prompts, including switching machine types and resetting active search. On December 2, the paced Gemini evaluation passed **11/11** scenarios with `gemini-3.5-flash-lite`. Scenarios included multi-turn filters, schedule planning, verified references, missing details, a synthetic care-label image, and an input attempting to change assistant behavior. Scenario time ranged from 0.75 to 2.24 seconds, excluding pacing. An earlier rapid run encountered provider quota errors. The sample establishes these fixture outcomes. Real photographs and general-purpose accuracy require separate evaluation. [Evaluation JSON](AI_LIVE_EVALUATION.json)
 
 ## Reproduce
 
