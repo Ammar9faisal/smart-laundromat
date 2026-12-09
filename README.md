@@ -1,6 +1,6 @@
 # Smart Laundromat Service Platform
 
-EECS 4413, Section E, Fall 2026 · Group 7
+EECS 4413, Section E, Fall 2026 · Group 6
 
 Ammar Faisal, Joseph Ajeigbe, Manoj Ravichandran, and Samuel Orekoya
 
